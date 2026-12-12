@@ -1,6 +1,13 @@
 "use client";
 
-import { lazy, Suspense, useSyncExternalStore } from "react";
+import {
+  Component,
+  lazy,
+  memo,
+  type ReactNode,
+  Suspense,
+  useSyncExternalStore,
+} from "react";
 import { type ChartEffectConfig, getChartEffect } from "@/lib/chart-effects";
 
 /**
@@ -99,33 +106,63 @@ export function preloadChartEffects() {
   }
 }
 
+/**
+ * Isolates chunk-load or shader errors so a failed optional effect never
+ * trips `app/error.tsx` and replaces the live chart.
+ */
+class ShaderEffectBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return null;
+    }
+    return this.props.children;
+  }
+}
+
 function ShaderEffect({ config }: { config: ChartEffectConfig }) {
   return (
-    <Suspense fallback={null}>
-      <ChartShaderReveal
-        blend={config.blend}
-        effect={config.effect}
-        fill={config.fill}
-        halftone={config.halftone}
-        intensity={config.intensity}
-        // Overlay only: never rasterise the chart into the canvas, so text
-        // and lines stay vector-sharp (and readable on Terminal / 8-Bit).
-        mode="overlay"
-        palette={config.palette}
-        wash={config.wash}
-      />
-    </Suspense>
+    <ShaderEffectBoundary>
+      <Suspense fallback={null}>
+        <ChartShaderReveal
+          blend={config.blend}
+          effect={config.effect}
+          fill={config.fill}
+          halftone={config.halftone}
+          intensity={config.intensity}
+          // Overlay only: never rasterise the chart into the canvas, so text
+          // and lines stay vector-sharp (and readable on Terminal / 8-Bit).
+          mode="overlay"
+          palette={config.palette}
+          wash={config.wash}
+        />
+      </Suspense>
+    </ShaderEffectBoundary>
   );
 }
 
 /**
  * Drop in as a chart child (`<AreaChart>…<StarChartEffect themeId=… /></AreaChart>`).
+ * Memoized so `TimeSeriesChartCore`'s hover re-renders skip re-rendering the
+ * shader overlay on every pointer move.
  */
-export function StarChartEffect({ themeId }: { themeId: string }) {
+export const StarChartEffect = memo(function StarChartEffect({
+  themeId,
+}: {
+  themeId: string;
+}) {
   const enabled = useChartEffectsEnabled();
   const config = getChartEffect(themeId);
   if (!(enabled && config)) {
     return null;
   }
   return <ShaderEffect config={config} />;
-}
+});
