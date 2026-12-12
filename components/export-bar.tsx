@@ -175,9 +175,14 @@ function useShareActions({
         try {
           const dataUrl = await toPng(chart, {
             backgroundColor: theme.background,
-            // Optional insights and their toggle never belong in the image.
+            // Optional insights and their toggle never belong in the image,
+            // nor does the live shader effect's WebGL canvas.
             filter: (node) =>
-              !(node instanceof HTMLElement && "exportExclude" in node.dataset),
+              !(
+                node instanceof HTMLElement &&
+                ("exportExclude" in node.dataset ||
+                  node.dataset.slot === "chart-shader-reveal")
+              ),
             pixelRatio: 2,
             skipFonts: true,
           });
