@@ -20,7 +20,9 @@ import {
   type RefObject,
   type SetStateAction,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useState,
 } from "react";
 import type { ChartPhase, ChartStatus } from "./chart-phase";
 import type { ChartSelection } from "./use-chart-interaction";
@@ -79,7 +81,17 @@ export interface TooltipData {
 }
 
 export interface LineConfig {
+  /**
+   * Key of the series' lower edge (stacked areas, upstream Bklit). Default:
+   * the zero line. Read by the shader reveal masks.
+   */
+  baseKey?: string;
   dataKey: string;
+  /**
+   * Key the series is plotted from when it differs from `dataKey` (upstream
+   * Bklit uses it for stacked areas). Read by the shader reveal masks.
+   */
+  plotKey?: string;
   stroke: string;
   strokeWidth: number;
   /** Scale group id (Recharts `yAxisId`). Default: `"left"`. */
@@ -224,6 +236,42 @@ const ChartStableContext = createContext<ChartStableContextValue | null>(null);
 const ChartHoverContext = createContext<ChartHoverContextValue | null>(null);
 
 /**
+ * Subscribable view of the hover slice, for render loops (the shader reveal)
+ * that read hover every frame without re-rendering React. Upstream Bklit now
+ * keeps hover in this store outright; here it mirrors `ChartHoverContext`.
+ */
+export interface ChartHoverStore {
+  getSnapshot: () => ChartHoverContextValue;
+  subscribe: (listener: () => void) => () => void;
+}
+
+const ChartHoverStoreContext = createContext<ChartHoverStore | null>(null);
+
+function createMirroredHoverStore(initial: ChartHoverContextValue) {
+  const listeners = new Set<() => void>();
+  let snapshot = initial;
+  const store: ChartHoverStore = {
+    getSnapshot: () => snapshot,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  const publish = (next: ChartHoverContextValue) => {
+    if (next === snapshot) {
+      return;
+    }
+    snapshot = next;
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+  return { store, publish };
+}
+
+/**
  * Splits the merged `value` into a stable slice and a volatile hover slice,
  * publishing each to its own context. Each slice is memoized on its own
  * field identities, so changing `tooltipData` does not bust the stable
@@ -350,13 +398,25 @@ export function ChartProvider({
     ]
   );
 
+  const [hoverStore] = useState(() => createMirroredHoverStore(hover));
+  useLayoutEffect(() => {
+    hoverStore.publish(hover);
+  }, [hover, hoverStore]);
+
   return (
     <ChartStableContext.Provider value={stable}>
       <ChartHoverContext.Provider value={hover}>
-        {children}
+        <ChartHoverStoreContext.Provider value={hoverStore.store}>
+          {children}
+        </ChartHoverStoreContext.Provider>
       </ChartHoverContext.Provider>
     </ChartStableContext.Provider>
   );
+}
+
+/** Hover as a store (see {@link ChartHoverStore}); null outside a chart. */
+export function useChartHoverStore(): ChartHoverStore | null {
+  return useContext(ChartHoverStoreContext);
 }
 
 /**

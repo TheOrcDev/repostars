@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ChartSection } from "@/components/chart-section";
+import { preloadChartEffects } from "@/components/charts/star-chart-effect";
 import { EmptyState } from "@/components/empty-state";
 import { HeaderShareActions } from "@/components/export-bar";
 import { RepoChips } from "@/components/repo-chips";
@@ -33,6 +34,12 @@ export function HomeContent({
 
   const chartRef = useRef<HTMLDivElement>(null);
   const hasRepos = repos.length > 0;
+
+  // Fetch the shader effect chunk while the page settles, so it is ready for
+  // the chart's first reveal (only on devices that will run it).
+  useEffect(() => {
+    preloadChartEffects();
+  }, []);
 
   return (
     <section

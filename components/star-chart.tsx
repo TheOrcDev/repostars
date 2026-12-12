@@ -14,6 +14,7 @@ import {
   useChartStable,
 } from "@/components/charts/chart-context";
 import { Grid } from "@/components/charts/grid";
+import { StarChartEffect } from "@/components/charts/star-chart-effect";
 import {
   formatFullDate,
   formatStars,
@@ -241,6 +242,7 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
             theme={theme}
           />
           <XAxis numTicks={5} />
+          <StarChartEffect themeId={theme.id} />
           <ChartTooltip
             panelStyle={{
               background: theme.tooltipBg,

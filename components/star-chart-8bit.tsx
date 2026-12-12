@@ -6,6 +6,7 @@ import { Area } from "@/components/charts/area";
 import { AreaChart } from "@/components/charts/area-chart";
 import { useChartStable } from "@/components/charts/chart-context";
 import { Grid } from "@/components/charts/grid";
+import { StarChartEffect } from "@/components/charts/star-chart-effect";
 import {
   formatChartDate,
   formatFullDate,
@@ -293,6 +294,7 @@ export const StarChart8Bit = forwardRef<HTMLDivElement, StarChart8BitProps>(
             ))}
             <PixelStartMarkers repoNames={repoNames} theme={theme} />
             <PixelXAxis numTicks={4} />
+            <StarChartEffect themeId={theme.id} />
             <ChartTooltip
               panelStyle={{
                 background: theme.tooltipBg,
