@@ -3,6 +3,7 @@
 import {
   type CSSProperties,
   forwardRef,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -10,6 +11,7 @@ import {
 import { Area } from "@/components/charts/area";
 import { AreaChart } from "@/components/charts/area-chart";
 import { useChartHover } from "@/components/charts/chart-context";
+import type { ChartPhase } from "@/components/charts/chart-phase";
 import { StarChartEffect } from "@/components/charts/star-chart-effect";
 import {
   StarEndpoints,
@@ -23,8 +25,10 @@ import {
   formatCompactStars,
   formatTooltipDate,
   getStarChartLook,
+  PREVIEW_MARGIN,
   type StarChartLook,
   seriesFillOpacity,
+  starStrokeWidth,
   withAlpha,
 } from "@/components/charts/star-chart-look";
 import {
@@ -45,8 +49,12 @@ import type { ChartTheme } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 interface StarChartProps {
+  /** Fires once the chart is drawn and at rest (after any reveal). */
+  onReady?: () => void;
   preview?: boolean;
   repos: RepoChartData[];
+  /** Draw at rest, without the enter reveal (it already played). */
+  skipReveal?: boolean;
   theme: ChartTheme;
 }
 
@@ -166,7 +174,7 @@ function getChartStyle(
 
 const previewLayout = {
   aspectRatio: "auto",
-  margin: { top: 18, right: 60, bottom: 34, left: 42 },
+  margin: PREVIEW_MARGIN,
   style: { height: "var(--plot-height)", touchAction: "pan-y" },
 } as const;
 const workspaceLayout = {
@@ -341,7 +349,10 @@ function StarTooltip({
 StarTooltip.displayName = "ChartTooltip";
 
 export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
-  function StarChart({ repos, theme, preview = false }, ref) {
+  function StarChart(
+    { onReady, repos, theme, preview = false, skipReveal = false },
+    ref
+  ) {
     const layout = preview ? previewLayout : workspaceLayout;
     const look = useMemo(() => getStarChartLook(theme), [theme]);
     const rows = useMemo(() => mergeStarHistories(repos), [repos]);
@@ -386,6 +397,14 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
       () => getChartStyle(theme, look, preview),
       [theme, look, preview]
     );
+    const handlePhaseChange = useCallback(
+      (phase: ChartPhase) => {
+        if (phase === "ready") {
+          onReady?.();
+        }
+      },
+      [onReady]
+    );
 
     if (repos.length === 0 || rows.length === 0) {
       return (
@@ -399,7 +418,7 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
       );
     }
 
-    const strokeWidth = series.length === 1 ? 2.5 : 2.25;
+    const strokeWidth = starStrokeWidth(series.length);
     const fillOpacity = seriesFillOpacity(look, series.length);
     const labelColor = preview
       ? withAlpha(theme.tooltipText, 0.62)
@@ -421,7 +440,13 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
           />
         )}
 
-        <AreaChart animationDuration={REVEAL_MS} data={rows} {...layout}>
+        <AreaChart
+          animationDuration={REVEAL_MS}
+          data={rows}
+          onPhaseChange={handlePhaseChange}
+          skipEnterReveal={skipReveal}
+          {...layout}
+        >
           <StarGrid
             baselineColor={
               preview ? withAlpha(theme.tooltipText, 0.22) : look.baselineColor

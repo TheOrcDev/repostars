@@ -1,46 +1,42 @@
 import { cacheLife } from "next/cache";
-import { getRepoData, type RepoData } from "@/lib/repo-cache";
+import {
+  EXAMPLE_REPOS,
+  type ExampleData,
+  toExampleData,
+} from "@/lib/example-series";
+import snapshot from "@/lib/example-snapshot.json";
+import { getRepoData } from "@/lib/repo-cache";
 
-const examples = ["ollama/ollama", "langchain-ai/langchain"];
-
-async function loadExampleRepos(): Promise<RepoData[] | null> {
+async function loadLiveExample(): Promise<ExampleData | null> {
   try {
     const repos = await Promise.all(
-      examples.map((name) => {
+      EXAMPLE_REPOS.map((name) => {
         const [owner, repo] = name.split("/");
         return getRepoData(owner, repo);
       })
     );
-    return repos.some((r) => r.estimated || r.history.length < 2)
-      ? null
-      : repos;
+    return toExampleData(repos);
   } catch {
     return null;
   }
 }
 
-// Keep GitHub requests shared across visitors. Send only sampled histories
-// and totals across the server/client boundary.
-export async function getExample() {
+/**
+ * Landing example data. The page calls this from its static shell, so it
+ * runs at build time and on background revalidation, and every visit reads
+ * the prerendered result: no GitHub request ever sits on the request path.
+ * When GitHub fails, the committed snapshot (`pnpm snapshot:example`) keeps
+ * the chart drawn and a refresh is retried soon in the background.
+ */
+export async function getExample(): Promise<ExampleData> {
   "use cache";
-  const repos = await loadExampleRepos();
-  if (!repos) {
-    // Retry soon so a GitHub hiccup doesn't pin the fallback for hours.
+  const live = await loadLiveExample();
+  if (!live) {
     cacheLife("minutes");
-    return { names: examples, series: null };
+    return snapshot;
   }
-  cacheLife("hours");
-  // Keep the first and last points, including the exact current total.
-  const series = repos.map(({ history, info }) => {
-    const stride = Math.ceil(history.length / 240);
-    return {
-      data: history.filter(
-        (_, i) => i % stride === 0 || i === history.length - 1
-      ),
-      estimated: false,
-      name: info.fullName,
-    };
-  });
-  return { names: series.map((r) => r.name), series };
+  cacheLife("days");
+  return live;
 }
-export type ExampleData = ReturnType<typeof getExample>;
+
+export type { ExampleData } from "@/lib/example-series";

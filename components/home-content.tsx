@@ -2,15 +2,15 @@
 
 import { ChevronDown, Palette } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { preloadChartEffects } from "@/components/charts/star-chart-effect";
 import { RepoChips } from "@/components/repo-chips";
 import { RepoSearch } from "@/components/repo-search";
 import { ThemePicker } from "@/components/theme-picker";
 import { useRepos } from "@/hooks/use-repos";
+import type { ExampleData } from "@/lib/example-series";
 import { ChartSkeleton } from "./chart-skeleton";
 import { Comparison } from "./comparison";
-import type { ExampleData } from "./example";
 import { Hero } from "./hero";
 import { Landscape } from "./landscape";
 
@@ -56,27 +56,23 @@ export function HomeContent({
   }, [hasRepos, restoring, loading]);
 
   if (!(hasRepos || restoring)) {
-    const fallback = (
-      <div className="preview preview-loading" role="status">
-        Loading comparison…
-      </div>
-    );
     return (
       <div className="landing">
         {header}
         <main>
           <Hero error={error} loading={loading} onAdd={addRepo} />
-          <Suspense fallback={fallback}>
-            {themeReady && example ? (
-              <Comparison
-                example={example}
-                onThemeChange={setThemeId}
-                theme={theme}
-              />
-            ) : (
-              fallback
-            )}
-          </Suspense>
+          {example ? (
+            <Comparison
+              example={example}
+              onThemeChange={setThemeId}
+              theme={theme}
+              themeKnown={themeReady}
+            />
+          ) : (
+            <div className="preview preview-loading" role="status">
+              Loading comparison…
+            </div>
+          )}
         </main>
         {footer}
       </div>
@@ -137,6 +133,7 @@ export function HomeContent({
                 {/* Chart studio mounts here, outside the export surface. */}
                 <div data-slot="chart-options">
                   <button
+                    aria-controls="chart-themes"
                     aria-expanded={themesOpen}
                     aria-label={`Chart theme: ${theme.name}`}
                     className="group flex items-center gap-2 rounded-xl border px-3 font-medium text-sm"
@@ -152,13 +149,15 @@ export function HomeContent({
                       size={14}
                     />
                   </button>
-                  {themesOpen && (
-                    <ThemePicker
-                      className="col-span-full row-start-2"
-                      current={theme.id}
-                      onChange={setThemeId}
-                    />
-                  )}
+                  <div
+                    className="col-span-full row-start-2"
+                    hidden={!themesOpen}
+                    id="chart-themes"
+                  >
+                    {themesOpen && (
+                      <ThemePicker current={theme.id} onChange={setThemeId} />
+                    )}
+                  </div>
                   <div className="workspace-share">
                     <HeaderShareActions
                       chartRef={chartRef}

@@ -183,6 +183,8 @@ export interface TimeSeriesChartInnerProps {
   onPhaseChange?: (phase: ChartPhase) => void;
   /** Signature of motion URL state — triggers reveal replay when it changes. */
   revealSignature?: string;
+  /** Start at rest without the mount reveal; the clip stays in place. */
+  skipEnterReveal?: boolean;
   /** Tween y-domain when the visible x-range changes during the ready phase. */
   tweenYDomainOnXDomainChange?: boolean;
   width: number;
@@ -216,6 +218,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
   animationEasing = DEFAULT_ANIMATION_EASING,
   enterTransition,
   revealSignature = "",
+  skipEnterReveal = false,
   children,
   containerRef,
   lines,
@@ -277,7 +280,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
     chartStatus,
     revealSignature,
     skeletonData,
-    skipEnterReveal: staticPreview,
+    skipEnterReveal: staticPreview || skipEnterReveal,
     targetData: data,
     yDomainTweenDuration,
   });
