@@ -23,3 +23,9 @@ Both the deployed home and local main hide the product behind a dashed 450px pan
 - Keep visible keyboard focus, labeled inputs and controls, text totals, accessible loading/error feedback and decorative art outside the accessibility tree. Test both color schemes.
 - Target under 30 KB compressed for new illustration and preview code/data, no new runtime packages and no layout shift on data arrival. Cache example data, sample before serialization and defer the heavy chart workspace and shaders until needed.
 - Verify lint, tests and a production build. Capture before/after, both modes at 1440 and 390, and a two-repo workspace. Exercise the form, theme handoff, export, embed and removal in Chromium.
+
+## Revision following visual review
+
+The approved direction changed during review. Replace the SVG landscape with paired Nano Banana 3 alpine skies from the Image Gen Coordinator. Use the native 1344 × 672 and 864 × 1152 sources, each compressed below 120 KB as WebP. The browser selects one high-priority image for its viewport. Keep a dark sky behind white copy in both modes and change the input, chart and surrounding surface with the site appearance.
+
+Use the real interactive chart for Ollama and LangChain. Their histories cross in late 2024. Load the plot near the viewport, preserve Bklit device and motion checks, and include a replay button. Use the workspace theme for the preview. An explicit theme in the URL takes precedence over appearance. Skip the example data entirely on chart links and keep the workspace header sticky.

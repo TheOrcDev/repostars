@@ -5,8 +5,8 @@ import { ModeToggle } from "./mode-toggle";
 
 export function Header() {
   return (
-    <header className="masthead relative z-10">
-      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="masthead sticky top-0 z-50 border-b bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
         <a
           aria-label="RepoStars home"
           className="flex items-center gap-2.5"

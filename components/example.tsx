@@ -1,13 +1,16 @@
 import { cacheLife } from "next/cache";
 import { getRepoData, type RepoData } from "@/lib/repo-cache";
-import { Comparison } from "./comparison";
+
+const examples = ["ollama/ollama", "langchain-ai/langchain"];
 
 async function loadExampleRepos(): Promise<RepoData[] | null> {
   try {
-    const repos = await Promise.all([
-      getRepoData("vercel", "next.js"),
-      getRepoData("tailwindlabs", "tailwindcss"),
-    ]);
+    const repos = await Promise.all(
+      examples.map((name) => {
+        const [owner, repo] = name.split("/");
+        return getRepoData(owner, repo);
+      })
+    );
     return repos.some((r) => r.estimated || r.history.length < 2)
       ? null
       : repos;
@@ -16,31 +19,28 @@ async function loadExampleRepos(): Promise<RepoData[] | null> {
   }
 }
 
-// Keep GitHub requests shared across visitors. Send only chart coordinates
+// Keep GitHub requests shared across visitors. Send only sampled histories
 // and totals across the server/client boundary.
-export async function Example() {
+export async function getExample() {
   "use cache";
   const repos = await loadExampleRepos();
   if (!repos) {
     // Retry soon so a GitHub hiccup doesn't pin the fallback for hours.
     cacheLife("minutes");
-    return <Comparison />;
+    return { names: examples, series: null };
   }
   cacheLife("hours");
-  const start = Date.UTC(2016, 0);
-  const end = Date.now();
-  const ceiling =
-    Math.ceil(Math.max(...repos.map((r) => r.info.stars)) / 50_000) * 50_000;
+  // Keep the first and last points, including the exact current total.
   const series = repos.map(({ history, info }) => {
     const stride = Math.ceil(history.length / 240);
-    const points = history
-      .filter((_, i) => i % stride === 0 || i === history.length - 1)
-      .map(({ date, stars }) => {
-        const x = ((Date.parse(date) - start) / (end - start)) * 1000;
-        return `${x.toFixed(1)},${(240 * (1 - stars / ceiling)).toFixed(1)}`;
-      })
-      .join(" ");
-    return { points, name: info.fullName, stars: info.stars };
+    return {
+      data: history.filter(
+        (_, i) => i % stride === 0 || i === history.length - 1
+      ),
+      estimated: false,
+      name: info.fullName,
+    };
   });
-  return <Comparison data={{ series, ceiling, end, start }} />;
+  return { names: series.map((r) => r.name), series };
 }
+export type ExampleData = ReturnType<typeof getExample>;

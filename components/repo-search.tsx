@@ -58,6 +58,7 @@ export function RepoSearch({
   repoCount,
   landing,
 }: RepoSearchProps) {
+  const Group = landing ? "div" : ButtonGroup;
   const form = useForm<RepoFormValues>({
     // zod v4 typing mismatch with @hookform/resolvers in current versions
     resolver: zodResolver(repoSchema as never) as never,
@@ -91,7 +92,10 @@ export function RepoSearch({
             </FieldLabel>
             {/* The focus ring wraps the whole group so the input and its
                 Add button read as one control. */}
-            <ButtonGroup className="w-full rounded-lg transition-[box-shadow,border-color] focus-within:ring-3 focus-within:ring-ring/50 has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40">
+            <Group
+              className="w-full rounded-lg transition-[box-shadow,border-color] focus-within:ring-3 focus-within:ring-ring/50 has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40"
+              data-slot="button-group"
+            >
               {landing && <Search aria-hidden size={21} />}
               <Input
                 {...field}
@@ -126,7 +130,7 @@ export function RepoSearch({
                 )}
                 {!(loading || landing) && "Add"}
               </Button>
-            </ButtonGroup>
+            </Group>
             {fieldState.invalid && (
               <FieldError errors={[fieldState.error]} id="repo-error" />
             )}

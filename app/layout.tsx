@@ -4,43 +4,21 @@ import "./globals.css";
 import "./landing.css";
 import { Analytics } from "@vercel/analytics/next";
 
-import {
-  Geist,
-  Instrument_Serif,
-  Montserrat,
-  Oxanium,
-  PT_Mono,
-  Roboto,
-} from "next/font/google";
+import { Geist, Instrument_Serif, Oxanium, PT_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Header } from "@/components/header";
+
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const accent = Instrument_Serif({
   weight: "400",
   style: "italic",
   subsets: ["latin"],
   variable: "--font-accent",
 });
-const display = Montserrat({
-  preload: false,
-  subsets: ["latin"],
-  variable: "--font-heading",
-  weight: ["500", "600", "700", "800"],
-  display: "swap",
-});
-
-const sans = Roboto({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  weight: ["300", "400", "500", "700"],
-  display: "swap",
-});
-
 // Chart legend, axes, and stats. Themes with their own face override it.
 const chart = Oxanium({
   preload: false,
@@ -144,10 +122,8 @@ export default function RootLayout({
     <html
       className={cn(
         "font-sans",
-        sans.variable,
         geist.variable,
         accent.variable,
-        display.variable,
         mono.variable,
         chart.variable
       )}
@@ -169,7 +145,6 @@ export default function RootLayout({
       <body className="min-h-screen font-sans antialiased">
         <ThemeProvider>
           <TooltipProvider>
-            <Header />
             <Suspense fallback={<RouteLoadingFallback />}>
               <NuqsAdapter>{children}</NuqsAdapter>
             </Suspense>
