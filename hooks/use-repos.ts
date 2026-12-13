@@ -1,20 +1,15 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import { parseAsString, useQueryStates } from "nuqs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { RepoInfo, StarDataPoint } from "@/lib/github";
-import { defaultTheme, themes } from "@/lib/themes";
+import { themes } from "@/lib/themes";
 
 export interface LoadedRepo {
   estimated: boolean;
   history: StarDataPoint[];
   info: RepoInfo;
-}
-
-interface UseReposOptions {
-  initialRepos?: LoadedRepo[];
-  initialReposParam?: string;
-  initialTheme?: string;
 }
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -63,34 +58,41 @@ function writeCachedRepo(repo: LoadedRepo) {
   }
 }
 
-export function useRepos({
-  initialRepos = [],
-  initialTheme,
-  initialReposParam = "",
-}: UseReposOptions = {}) {
-  const [{ theme: themeId, repos: reposParam }, setParams] = useQueryStates(
+// next-themes resolves localStorage in the browser. Keep the server and
+// hydration shell neutral until the first client snapshot is available.
+const subscribe = () => () => undefined;
+
+export function useRepos() {
+  const { resolvedTheme } = useTheme();
+  const mode = useSyncExternalStore(
+    subscribe,
+    () => resolvedTheme,
+    () => undefined
+  );
+
+  const [{ theme: selected, repos: reposParam }, setParams] = useQueryStates(
     {
-      theme: parseAsString
-        .withDefault(initialTheme || defaultTheme)
-        .withOptions({ history: "replace" }),
-      repos: parseAsString
-        .withDefault(initialReposParam)
-        .withOptions({ history: "replace" }),
+      theme: parseAsString,
+      repos: parseAsString.withDefault("").withOptions({ history: "replace" }),
     },
     { history: "replace" }
   );
 
-  const [repos, setRepos] = useState<LoadedRepo[]>(initialRepos);
+  const [repos, setRepos] = useState<LoadedRepo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [loadedFromUrl, setLoadedFromUrl] = useState(false);
 
-  const theme = themes[themeId] || themes[defaultTheme];
+  const theme =
+    selected && Object.hasOwn(themes, selected)
+      ? themes[selected]
+      : themes[mode === "light" ? "light" : "dark"];
 
   const updateReposParam = useCallback(
     (loadedRepos: LoadedRepo[]) => {
       const value = loadedRepos.map((r) => r.info.fullName).join(",");
-      setParams({ repos: value || null });
+      // Returning to the landing from a deep link needs its server preview.
+      setParams({ repos: value || null }, { shallow: Boolean(value) });
     },
     [setParams]
   );
@@ -160,13 +162,20 @@ export function useRepos({
             }
           })
         );
-        mergeRepos(fetched.filter((r): r is LoadedRepo => Boolean(r)));
+        const valid = fetched.filter((r): r is LoadedRepo => Boolean(r));
+        if (!(valid.length || cached.length)) {
+          updateReposParam([]);
+          setError(
+            "Couldn’t load the linked repositories. Check their names or try again."
+          );
+        }
+        mergeRepos(valid);
       } finally {
         setLoading(false);
         setLoadedFromUrl(true);
       }
     })();
-  }, [reposParam, loadedFromUrl, mergeRepos]);
+  }, [reposParam, loadedFromUrl, mergeRepos, updateReposParam]);
 
   const addRepo = useCallback(
     async (owner: string, repo: string) => {
@@ -198,6 +207,16 @@ export function useRepos({
           info: data.info,
           history: data.history,
         };
+        if (
+          repos.some(
+            (r) =>
+              r.info.fullName.toLowerCase() ===
+              loaded.info.fullName.toLowerCase()
+          )
+        ) {
+          setError("Repo already added");
+          return;
+        }
         writeCachedRepo(loaded);
 
         const updated = [...repos, loaded];
@@ -214,6 +233,7 @@ export function useRepos({
 
   const removeRepo = useCallback(
     (name: string) => {
+      setError("");
       const updated = repos.filter((r) => r.info.fullName !== name);
       setRepos(updated);
       updateReposParam(updated);
@@ -222,10 +242,11 @@ export function useRepos({
   );
 
   return {
+    restoring: Boolean(reposParam) && !loadedFromUrl,
     repos,
     loading,
     error,
-    themeId,
+    themeReady: Boolean(mode || (selected && Object.hasOwn(themes, selected))),
     theme,
     setThemeId,
     addRepo,

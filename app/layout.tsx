@@ -1,31 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
+import "./landing.css";
 import { Analytics } from "@vercel/analytics/next";
-import { Montserrat, Oxanium, PT_Mono, Roboto } from "next/font/google";
+
+import { Geist, Instrument_Serif, Oxanium, PT_Mono } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Header } from "@/components/header";
+
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-const display = Montserrat({
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+const accent = Instrument_Serif({
+  weight: "400",
+  style: "italic",
   subsets: ["latin"],
-  variable: "--font-heading",
-  weight: ["500", "600", "700", "800"],
-  display: "swap",
+  variable: "--font-accent",
 });
-
-const sans = Roboto({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  weight: ["300", "400", "500", "700"],
-  display: "swap",
-});
-
 // Chart legend, axes, and stats. Themes with their own face override it.
 const chart = Oxanium({
+  preload: false,
   subsets: ["latin"],
   variable: "--font-chart",
   weight: ["400", "500", "600"],
@@ -33,6 +29,7 @@ const chart = Oxanium({
 });
 
 const mono = PT_Mono({
+  preload: false,
   subsets: ["latin"],
   variable: "--font-mono",
   weight: ["400"],
@@ -45,7 +42,7 @@ export const metadata: Metadata = {
     template: "%s | RepoStars",
   },
   description:
-    "Track, compare, and visualize GitHub star history with beautiful themeable charts. Compare up to 5 repos side-by-side, export as PNG, and share with a link. 10 themes including 8-Bit, Neon, Terminal, and more.",
+    "Track, compare, and visualize GitHub star history with beautiful themeable charts. Compare up to 5 repos side-by-side, export as PNG, and share with a link. 20 themes including 8-Bit, Neon, Terminal, and more.",
   metadataBase: new URL("https://repostars.dev"),
   keywords: [
     "github stars",
@@ -82,7 +79,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "RepoStars — GitHub Star History Charts",
     description:
-      "Track, compare, and visualize GitHub star history with beautiful themeable charts. 10 themes, PNG export, shareable links.",
+      "Track, compare, and visualize GitHub star history with beautiful themeable charts. 20 themes, PNG export, shareable links.",
     images: ["/api/og?ogv=5"],
     creator: "@theorcdev",
   },
@@ -125,8 +122,8 @@ export default function RootLayout({
     <html
       className={cn(
         "font-sans",
-        sans.variable,
-        display.variable,
+        geist.variable,
+        accent.variable,
         mono.variable,
         chart.variable
       )}
@@ -148,7 +145,6 @@ export default function RootLayout({
       <body className="min-h-screen font-sans antialiased">
         <ThemeProvider>
           <TooltipProvider>
-            <Header />
             <Suspense fallback={<RouteLoadingFallback />}>
               <NuqsAdapter>{children}</NuqsAdapter>
             </Suspense>

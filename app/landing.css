@@ -1,0 +1,487 @@
+.landing {
+  --background: #f6f5fd;
+  --foreground: #19162f;
+  --muted-foreground: #615f79;
+  --card: #fff;
+  --border: #21185321;
+  --ink: #6641df;
+  min-height: 100vh;
+  color: var(--foreground);
+  background: var(--background);
+  .dark & {
+    --background: #0b0b17;
+    --foreground: #f7f6ff;
+    --muted-foreground: #b2b1ca;
+    --card: #12121f;
+    --border: #efeaff29;
+    --ink: #c4aaff;
+  }
+  .masthead a[target] {
+    height: 36px;
+    padding: 0 13px;
+    background: color-mix(in srgb, var(--card) 54%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+  }
+  .masthead :where(a[target]) span {
+    font-weight: 600;
+    color: inherit;
+  }
+  .masthead button {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+  }
+  & > main {
+    position: relative;
+    padding: 0 24px 70px;
+    isolation: isolate;
+  }
+  .masthead > div {
+    max-width: 72rem;
+    height: 72px;
+  }
+  .masthead {
+    --card: #141b32;
+    --border: #ffffff45;
+    --accent: #ffffff26;
+    --accent-foreground: white;
+    position: relative;
+    color: #fff;
+    background: transparent;
+    border: none;
+    backdrop-filter: none;
+  }
+  .masthead a[href="/"] svg {
+    color: #c7c1ff;
+  }
+  .landscape {
+    position: absolute;
+    inset: -72px 0 auto;
+    z-index: -1;
+    height: clamp(625px, 46vw, 740px);
+    pointer-events: none;
+    background: #101a31;
+    mask-image: linear-gradient(black 74%, transparent 100%);
+  }
+  .landscape img {
+    object-fit: cover;
+    object-position: center 80%;
+  }
+  .landscape::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background:
+      linear-gradient(#050a2170, transparent 25%),
+      radial-gradient(ellipse 42% 42% at 50% 34%, #060c28b3, transparent);
+  }
+  .dark & .landscape::after {
+    background:
+      linear-gradient(#04081380, transparent 28%, #070b2010 70%, #0b0b17),
+      radial-gradient(ellipse 42% 42% at 50% 34%, #05081cb8, transparent);
+  }
+  .summit {
+    padding: 56px 0 85px;
+    text-align: center;
+  }
+  .summit h1 {
+    font-size: clamp(60px, 7vw, 100px);
+    font-weight: 600;
+    line-height: 1;
+    color: white;
+    letter-spacing: -0.061em;
+    text-shadow: 0 3px 20px #0005;
+  }
+  .summit em {
+    padding-right: 0.07em;
+    font-family: var(--font-accent), serif;
+    font-size: 1.13em;
+    font-weight: 400;
+    color: #d5c9ff;
+    letter-spacing: -0.031em;
+  }
+  .intro {
+    margin: 20px auto 34px;
+    font-size: 19px;
+    color: #f2f4ff;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    text-shadow: 0 1px 5px #030d26;
+  }
+
+  .lookup {
+    max-width: 620px;
+    margin: auto;
+  }
+  .lookup [data-slot="button-group"] {
+    display: flex;
+    align-items: center;
+    padding: 7px 7px 7px 21px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow:
+      0 10px 35px #26105b26,
+      0 0 0 5px #ffffff42;
+  }
+  .dark & .lookup [data-slot="button-group"] {
+    box-shadow:
+      0 10px 35px #11003136,
+      0 0 0 5px #ffffff17;
+  }
+  .lookup svg:first-child {
+    flex: none;
+    color: var(--muted-foreground);
+  }
+  .lookup input {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 14px;
+    font-size: 16px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+  .lookup button {
+    height: 48px;
+    padding: 0 21px;
+    font-size: 15px;
+    color: white;
+    background: linear-gradient(#7346ec, #5c31d1);
+    border-radius: 12px;
+    box-shadow:
+      inset 0 1px 2px #ffffff5c,
+      0 2px 6px #3312974d;
+  }
+  .lookup button:hover {
+    filter: brightness(0.93);
+  }
+  .lookup [data-slot="button-group"]:focus-within,
+  & :focus-visible:not(input, select),
+  .controls label:focus-within {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+  .lookup [role="alert"],
+  .lookup [data-slot="field-error"] {
+    padding: 6px;
+    background: var(--card);
+    border-radius: 8px;
+  }
+  .suggestions,
+  .controls,
+  .legend,
+  .series-name,
+  .total,
+  .preview-head,
+  .preview-foot,
+  .controls label,
+  .controls a,
+  .preview-foot button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .suggestions {
+    justify-content: center;
+    margin-top: 23px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #fff;
+    text-shadow:
+      0 1px 4px #000,
+      0 1px 12px #02061b;
+  }
+  .suggestions button {
+    padding: 6px 12px;
+    background: #10152bd6;
+    border: 1px solid #ffffff44;
+    border-radius: 99px;
+    backdrop-filter: blur(12px);
+  }
+  .suggestions button:hover {
+    background: #292c50;
+  }
+  .preview {
+    --plot-height: clamp(245px, 23vw, 324px);
+    max-width: 1024px;
+    padding: 8px;
+    margin: auto;
+    background:
+      linear-gradient(145deg, #ffffff90, #ffffff26 40%, #ffffff70), var(--card);
+    border-radius: 28px;
+    box-shadow:
+      0 28px 80px -24px #12112f55,
+      0 6px 18px #1310221a,
+      inset 0 1px #ffffffaa;
+  }
+  .dark & .preview {
+    background:
+      linear-gradient(145deg, #ffffff32, #ffffff06 43%, #8a85ff20), #0c1022de;
+    box-shadow:
+      0 28px 80px -24px #0009,
+      inset 0 1px #ffffff55,
+      0 0 0 1px #ffffff15;
+  }
+  .showcase {
+    padding: 0 19px 9px;
+    background-image: radial-gradient(
+      ellipse at 75% 5%,
+      #8278ed18,
+      transparent 70%
+    );
+    border-radius: 21px;
+    box-shadow:
+      0 2px 6px #0002,
+      inset 0 0 0 1px #ffffff19;
+  }
+  .preview-head,
+  .preview-foot {
+    justify-content: space-between;
+  }
+  .preview-head {
+    padding: 22px 10px 12px;
+  }
+  .legend {
+    gap: 40px;
+  }
+  .series-name {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .series-name span {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: 0 0 12px currentColor;
+  }
+  .total {
+    margin-top: 3px;
+    font-size: 29px;
+    font-weight: 580;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    letter-spacing: -0.045em;
+  }
+  .controls label,
+  .controls a,
+  .controls button {
+    position: relative;
+    height: 38px;
+    padding: 0 13px;
+    font-size: 13px;
+    font-weight: 550;
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 11px;
+  }
+  .controls button {
+    padding: 0 10px;
+  }
+  .controls select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    cursor: pointer;
+    opacity: 0;
+  }
+  .controls a {
+    color: #191935;
+    background: #f6f7ff;
+  }
+  .controls a:hover,
+  .controls label:hover,
+  .controls button:hover,
+  .preview-foot button:hover {
+    opacity: 0.82;
+  }
+  .plot {
+    min-height: var(--plot-height);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 640px) {
+    .preview-tooltip .text-chart-tooltip-muted {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  .preview-foot {
+    padding: 12px 19px 4px;
+    font-size: 14px;
+    color: var(--muted-foreground);
+  }
+  .preview-foot button {
+    min-height: 36px;
+    font-weight: 550;
+    color: var(--ink);
+  }
+  @media (max-width: 860px) {
+    .preview-head {
+      flex-direction: column;
+      gap: 14px;
+    }
+    .legend,
+    .controls {
+      justify-content: space-between;
+      width: 100%;
+    }
+    .controls label {
+      margin-right: auto;
+    }
+    .preview-foot {
+      flex-direction: column;
+      gap: 4px;
+    }
+    .summit {
+      padding: 60px 0;
+    }
+    .intro {
+      font-size: 17px;
+    }
+  }
+  @media (max-width: 640px) {
+    & > main {
+      padding: 0 16px 36px;
+    }
+    .landscape {
+      height: clamp(570px, 117vw, 655px);
+    }
+    .landscape::after,
+    .dark & .landscape::after {
+      background: linear-gradient(#090f26a6, #0b0f2866 45%, transparent 72%);
+    }
+    .summit {
+      padding: 28px 0 50px;
+    }
+    .summit h1 {
+      font-size: clamp(46px, 13.8vw, 72px);
+      line-height: 0.96;
+    }
+    .summit em {
+      display: block;
+      font-size: 1.3em;
+    }
+    .intro {
+      max-width: 340px;
+      margin: 20px auto 26px;
+      font-size: 16px;
+    }
+    .lookup [data-slot="button-group"] {
+      padding: 5px 5px 5px 12px;
+      border-radius: 15px;
+    }
+    .lookup input {
+      height: 44px;
+      padding: 0 8px;
+      letter-spacing: -0.04em;
+    }
+    .lookup button {
+      gap: 4px;
+      height: 44px;
+      padding: 0 12px;
+      font-size: 14px;
+    }
+    .lookup svg:first-child {
+      width: 17px;
+    }
+    .suggestions {
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 17px;
+      font-size: 12px;
+    }
+    .suggestions span {
+      display: none;
+    }
+    .suggestions button {
+      padding: 7px 9px;
+    }
+
+    .preview {
+      --plot-height: 216px;
+      padding: 5px;
+      border-radius: 20px;
+    }
+    .showcase {
+      padding: 0 4px 6px;
+      border-radius: 16px;
+    }
+    .preview-head {
+      padding: 15px 10px 2px;
+    }
+    .series-name {
+      gap: 5px;
+      font-size: 12px;
+    }
+    .series-name span {
+      width: 7px;
+      height: 7px;
+    }
+    .total {
+      gap: 5px;
+      font-size: 21px;
+    }
+    .total svg {
+      width: 13px;
+    }
+    .legend {
+      gap: 6px;
+    }
+    .controls {
+      gap: 6px;
+    }
+    .controls a,
+    .controls label {
+      padding: 0 10px;
+    }
+    .preview-foot {
+      padding: 14px 0 6px;
+      font-size: 13px;
+      text-align: center;
+      text-wrap: balance;
+    }
+  }
+  @media (max-width: 370px) {
+    .lookup button {
+      padding: 0 10px;
+    }
+    .lookup input {
+      padding: 0 3px;
+    }
+    .lookup svg:first-child {
+      display: none;
+    }
+    .suggestions button {
+      padding: 7px 6px;
+      font-size: 11px;
+    }
+    .series-name {
+      font-size: 11px;
+    }
+    .controls button {
+      padding: 0 7px;
+    }
+    .controls a,
+    .controls label {
+      padding: 0 6px;
+      font-size: 12px;
+    }
+  }
+
+  .preview-loading {
+    height: calc(var(--plot-height) + 171px);
+    padding-top: 40px;
+    text-align: center;
+  }
+  @media (max-width: 640px) {
+    .preview-loading {
+      height: 428px;
+    }
+  }
+}

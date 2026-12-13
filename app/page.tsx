@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
+import { Suspense } from "react";
+import { getExample } from "@/components/example";
 import { Footer } from "@/components/footer";
-import { Hero } from "@/components/hero";
+import { Header } from "@/components/header";
 import { HomeContent } from "@/components/home-content";
 import { parseOgRepoNames } from "@/lib/og/load-og-repos";
 import { searchParamsCache } from "@/lib/search-params";
@@ -64,23 +66,27 @@ export async function generateMetadata({
   };
 }
 
-export default async function Home({ searchParams }: PageProps) {
-  const { repos: reposParam, theme } =
-    await searchParamsCache.parse(searchParams);
-
-  const hasRepos = !!reposParam && reposParam.length > 0;
-
+async function Workspace({ searchParams }: PageProps) {
+  const { repos } = await searchParamsCache.parse(searchParams);
   return (
-    <>
-      <main>
-        <Hero compact={hasRepos} />
-        <HomeContent
-          initialRepos={[]}
-          initialReposParam={reposParam}
-          initialTheme={theme}
-        />
-      </main>
-      <Footer />
-    </>
+    <HomeContent
+      example={repos ? null : getExample()}
+      footer={<Footer />}
+      header={<Header />}
+    />
+  );
+}
+
+export default function Home(props: PageProps) {
+  return (
+    <Suspense
+      fallback={
+        <p className="min-h-[70vh] py-24 text-center" role="status">
+          Loading RepoStars…
+        </p>
+      }
+    >
+      <Workspace {...props} />
+    </Suspense>
   );
 }
