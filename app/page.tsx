@@ -6,6 +6,7 @@ import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { HomeContent } from "@/components/home-content";
 import { parseOgRepoNames } from "@/lib/og/load-og-repos";
+import { shareImageFor } from "@/lib/og/share-image";
 import { searchParamsCache } from "@/lib/search-params";
 import { defaultTheme, themes } from "@/lib/themes";
 
@@ -17,51 +18,41 @@ export async function generateMetadata({
   searchParams,
 }: PageProps): Promise<Metadata> {
   const { repos, theme } = await searchParamsCache.parse(searchParams);
-  const params = new URLSearchParams();
-  if (repos) {
-    params.set("repos", repos);
-  }
-  if (theme) {
-    params.set("theme", theme);
-  }
-
   const repoList = parseOgRepoNames(repos);
-  const repoText =
-    repoList.length > 0 ? repoList.join(" · ") : "GitHub repositories";
+  const repoText = repoList.join(" · ");
   const themeName = themes[theme]?.name ?? themes[defaultTheme].name;
-
-  // Bump whenever the OG image design changes so link crawlers refetch it.
-  const ogVersion = "5";
-  const ogUrl =
+  const image = shareImageFor({ repos: repoList, themeId: theme, themeName });
+  const title =
     repoList.length > 0
-      ? `/api/og?${params.toString()}&ogv=${ogVersion}`
-      : `/api/og?ogv=${ogVersion}`;
+      ? `RepoStars — ${repoText}`
+      : "RepoStars — GitHub Star History Charts";
+  const description =
+    repoList.length > 0
+      ? `Compare star history for ${repoText} on RepoStars.${theme ? ` Theme: ${theme}.` : ""}`
+      : "Track, compare, and visualize GitHub star history with beautiful themeable charts.";
 
+  // A page-level `openGraph` / `twitter` replaces the layout's whole object,
+  // so the site-wide fields are repeated here.
   return {
-    title:
-      repoList.length > 0
-        ? `RepoStars — ${repoText}`
-        : "RepoStars — GitHub Star History Charts",
-    description:
-      repoList.length > 0
-        ? `Compare star history for ${repoText} on RepoStars.${theme ? ` Theme: ${theme}.` : ""}`
-        : "Track, compare, and visualize GitHub star history with beautiful themeable charts.",
+    title,
+    description,
     openGraph: {
-      images: [
-        {
-          url: ogUrl,
-          width: 1200,
-          height: 630,
-          alt:
-            repoList.length > 0
-              ? `Star history chart for ${repoText} (${themeName} theme)`
-              : `RepoStars — ${repoText}`,
-        },
-      ],
+      description,
+      images: [image],
+      locale: "en_US",
+      siteName: "RepoStars",
+      title,
+      type: "website",
+      // Only the bare site claims the root URL: on a share link it would
+      // send Facebook and LinkedIn to the homepage card instead.
+      url: repoList.length > 0 ? undefined : "https://repostars.dev",
     },
     twitter: {
       card: "summary_large_image",
-      images: [ogUrl],
+      creator: "@theorcdev",
+      description,
+      images: [{ alt: image.alt, url: image.url }],
+      title,
     },
   };
 }
