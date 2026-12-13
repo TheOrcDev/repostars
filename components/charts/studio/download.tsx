@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { exportFilename } from "@/lib/og/export-filename";
 import type { ChartTheme } from "@/lib/themes";
 import type { RepoChartData } from "../star-history-data";
-import { Artwork } from "./artwork";
+import { Artwork, growth } from "./artwork";
 import { buildModel, type Model } from "./model";
 import { type Options, recordingType, sizes } from "./options";
 
@@ -55,20 +55,31 @@ function animate(
   ctx.clip();
   ctx.drawImage(full, 0, 0, width, height);
   ctx.restore();
+  // Redraw the live counters the base frame dropped, matching the legend's
+  // SVG text (the SVG's Geist falls back to Arial inside an image too).
+  const face = theme.id === "8bit" ? "monospace" : "Arial, sans-serif";
   ctx.fillStyle = theme.tooltipText;
   ctx.textAlign = "right";
-  ctx.font = "bold 11px Arial";
+  ctx.globalAlpha = 0.76;
+  ctx.font = `600 11px ${face}`;
   ctx.fillText(`${label(start)}  —  ${label(time)}`, width - box.pad, 25);
   ctx.textAlign = "left";
   for (const [i, s] of lines.entries()) {
     const cell = (width - 2 * box.pad) / box.columns;
-    ctx.font = "bold 27px Arial";
+    const left = box.pad + cell * (i % box.columns);
+    const top = 52 + Math.floor(i / box.columns) * box.row;
     ctx.fillStyle = theme.tooltipText;
+    ctx.globalAlpha = 1;
+    ctx.font = `650 27px ${face}`;
     ctx.fillText(
-      time < s.first ? "—" : numbers.format(s.value(time)),
-      box.pad + cell * (i % box.columns),
-      83 + Math.floor(i / box.columns) * box.row
+      s.data.length && time < s.first ? "—" : numbers.format(s.value(time)),
+      left,
+      top + 31
     );
+    ctx.globalAlpha = 0.85;
+    ctx.font = `11px ${face}`;
+    ctx.fillText(growth(model, i, time), left, top + 51);
+    ctx.globalAlpha = 1;
     if (time < s.from || !s.path) {
       continue;
     }

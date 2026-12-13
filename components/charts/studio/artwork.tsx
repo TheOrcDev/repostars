@@ -176,7 +176,7 @@ function Milestones({ model }: { model: Model }) {
   });
 }
 
-function growth(model: Model, index: number, time: number) {
+export function growth(model: Model, index: number, time: number) {
   const { options, lines, start, label } = model;
   const { first, last, value, data } = lines[index];
   if (!data.length) {
