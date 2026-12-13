@@ -8,6 +8,10 @@ import { useChartStable } from "@/components/charts/chart-context";
 import { Grid } from "@/components/charts/grid";
 import { StarChartEffect } from "@/components/charts/star-chart-effect";
 import {
+  formatCompactStars,
+  spreadLabels,
+} from "@/components/charts/star-chart-look";
+import {
   formatChartDate,
   formatFullDate,
   formatStars,
@@ -89,7 +93,7 @@ function PixelXAxis({ numTicks = 4 }: { numTicks?: number }) {
 
   return (
     <g>
-      {ticks.map(({ date, x }) => (
+      {ticks.map(({ date, x }, index) => (
         <g key={date.getTime()} transform={`translate(${x},${innerHeight})`}>
           <line
             stroke="var(--chart-foreground)"
@@ -105,7 +109,7 @@ function PixelXAxis({ numTicks = 4 }: { numTicks?: number }) {
             fontFamily="'Press Start 2P', monospace"
             fontSize={8}
             opacity={0.9}
-            textAnchor="middle"
+            textAnchor={tickAnchor(index, tickCount)}
             y={12}
           >
             {formatBitAxisDate(date)}
@@ -117,6 +121,84 @@ function PixelXAxis({ numTicks = 4 }: { numTicks?: number }) {
 }
 
 PixelXAxis.displayName = "XAxis";
+
+// Edge labels hang inward so "Dec '26" never runs past the plot.
+function tickAnchor(index: number, count: number) {
+  if (index === 0) {
+    return "start";
+  }
+  return index === count - 1 ? "end" : "middle";
+}
+
+const PIXEL_TAG_HEIGHT = 16;
+const PIXEL_TAG_GAP = 19;
+const PIXEL_TAG_CHAR = 7;
+
+/** Square end markers plus blocky value tags at each line's latest point. */
+function PixelEndMarkers({
+  repoNames,
+  theme,
+}: {
+  repoNames: string[];
+  theme: ChartTheme;
+}) {
+  const { data, xAccessor, xScale, yScale, chartPhase, innerHeight } =
+    useChartStable();
+  const latest = data.at(-1);
+  if (!latest || chartPhase !== "ready") {
+    return null;
+  }
+  const x = xScale(xAccessor(latest)) ?? 0;
+  const ys = repoNames.map((name) => yScale(Number(latest[name] ?? 0)) ?? 0);
+  const tagYs = spreadLabels(ys, PIXEL_TAG_GAP, 8, innerHeight - 8);
+  return (
+    <g
+      data-shader-reveal-anchor=""
+      pointerEvents="none"
+      shapeRendering="crispEdges"
+    >
+      {repoNames.map((name, index) => {
+        const color = theme.lineColors[index % theme.lineColors.length];
+        const y = ys[index] ?? 0;
+        const tagY = Math.round(tagYs[index] ?? y);
+        const label = formatCompactStars(Number(latest[name] ?? 0));
+        const width = label.length * PIXEL_TAG_CHAR + 10;
+        return (
+          <g className="star-endpoint-tag" key={name}>
+            <rect
+              fill={color}
+              height={10}
+              stroke={theme.background}
+              strokeWidth={2}
+              width={10}
+              x={x - 5}
+              y={y - 5}
+            />
+            <rect
+              fill={color}
+              height={PIXEL_TAG_HEIGHT}
+              width={width}
+              x={x + 10}
+              y={tagY - PIXEL_TAG_HEIGHT / 2}
+            />
+            <text
+              dominantBaseline="central"
+              fill={theme.background}
+              fontFamily="'Press Start 2P', monospace"
+              fontSize={7}
+              x={x + 15}
+              y={tagY + 1}
+            >
+              {label}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+PixelEndMarkers.displayName = "SeriesMarkers";
 
 function PixelStartMarkers({
   repoNames,
@@ -261,7 +343,7 @@ export const StarChart8Bit = forwardRef<HTMLDivElement, StarChart8BitProps>(
           <AreaChart
             aspectRatio="2 / 1"
             data={rows}
-            margin={{ top: 24, right: 24, bottom: 36, left: 58 }}
+            margin={{ top: 24, right: 64, bottom: 36, left: 58 }}
             style={{ minHeight: "clamp(260px, 62vw, 360px)" }}
           >
             <Grid
@@ -283,8 +365,12 @@ export const StarChart8Bit = forwardRef<HTMLDivElement, StarChart8BitProps>(
                 dataKey={name}
                 fadeEdges={false}
                 fill={theme.lineColors[index % theme.lineColors.length]}
-                fillOpacity={0.34}
-                gradientToOpacity={0.07}
+                fillOpacity={
+                  repoNames.length > 1
+                    ? 0.34 / Math.sqrt(repoNames.length * 1.6)
+                    : 0.34
+                }
+                gradientToOpacity={repoNames.length > 1 ? 0.02 : 0.07}
                 key={name}
                 showMarkers={false}
                 stroke={theme.lineColors[index % theme.lineColors.length]}
@@ -293,6 +379,7 @@ export const StarChart8Bit = forwardRef<HTMLDivElement, StarChart8BitProps>(
               />
             ))}
             <PixelStartMarkers repoNames={repoNames} theme={theme} />
+            <PixelEndMarkers repoNames={repoNames} theme={theme} />
             <PixelXAxis numTicks={4} />
             <StarChartEffect themeId={theme.id} />
             <ChartTooltip

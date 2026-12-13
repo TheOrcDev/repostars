@@ -180,24 +180,3 @@ export function buildOgChart(
 
   return { dates: rows.map((row) => row.date), maxValue, series };
 }
-
-/**
- * Vertical positions for end-of-line value labels. Labels are placed top to
- * bottom; any label closer than `minGap` to the previous kept label is
- * dropped (null) instead of overlapping it.
- */
-export function placeEndLabels(
-  ys: number[],
-  minGap: number
-): Array<number | null> {
-  const order = ys.map((y, index) => ({ index, y })).sort((a, b) => a.y - b.y);
-  const placed: Array<number | null> = ys.map(() => null);
-  let previous = Number.NEGATIVE_INFINITY;
-  for (const { index, y } of order) {
-    if (y - previous >= minGap) {
-      placed[index] = y;
-      previous = y;
-    }
-  }
-  return placed;
-}

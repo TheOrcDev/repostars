@@ -5,7 +5,6 @@ import {
   OG_SERIES_POINTS,
   type OgLoadedRepo,
   parseOgRepoNames,
-  placeEndLabels,
 } from "@/lib/og/load-og-repos";
 import type { RepoData } from "@/lib/repo-cache";
 import { themes } from "@/lib/themes";
@@ -111,18 +110,6 @@ describe("buildOgChart", () => {
     expect(
       buildOgChart([{ ...toLoaded("acme/empty", 0), history: [] }], themes.dark)
     ).toBeNull();
-  });
-});
-
-describe("placeEndLabels", () => {
-  it("drops labels that would overlap the previous kept label", () => {
-    expect(placeEndLabels([100, 110, 200, 215, 260], 28)).toEqual([
-      100,
-      null,
-      200,
-      null,
-      260,
-    ]);
   });
 });
 

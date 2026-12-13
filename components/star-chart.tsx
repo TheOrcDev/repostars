@@ -9,29 +9,37 @@ import {
 } from "react";
 import { Area } from "@/components/charts/area";
 import { AreaChart } from "@/components/charts/area-chart";
-import {
-  useChartHover,
-  useChartStable,
-} from "@/components/charts/chart-context";
-import { Grid } from "@/components/charts/grid";
+import { useChartHover } from "@/components/charts/chart-context";
 import { StarChartEffect } from "@/components/charts/star-chart-effect";
+import {
+  StarEndpoints,
+  StarGlow,
+  StarGrid,
+  type StarSeries,
+  StarXAxis,
+  StarYAxis,
+} from "@/components/charts/star-chart-layers";
+import {
+  formatCompactStars,
+  formatTooltipDate,
+  getStarChartLook,
+  type StarChartLook,
+  seriesFillOpacity,
+  withAlpha,
+} from "@/components/charts/star-chart-look";
 import {
   formatFullDate,
   formatStars,
   getChartThemeVars,
+  getGrowthStats,
   getRangeStats,
-  getRepoLegendItems,
   getRepoSeriesKeys,
   mergeStarHistories,
   type RangeStats,
   type RepoChartData,
+  type RepoGain,
 } from "@/components/charts/star-history-data";
 import { ChartTooltip } from "@/components/charts/tooltip/chart-tooltip";
-import {
-  TooltipContent,
-  type TooltipRow,
-} from "@/components/charts/tooltip/tooltip-content";
-import { XAxis } from "@/components/charts/x-axis";
 import { StarCompanionCharts } from "@/components/star-companion-charts";
 import type { ChartTheme } from "@/lib/themes";
 import { cn } from "@/lib/utils";
@@ -44,31 +52,9 @@ interface StarChartProps {
 
 type ChartStyle = CSSProperties & Record<`--${string}`, string>;
 
-function YAxis({ fontSize = 12 }: { fontSize?: number }) {
-  const { yScale, innerHeight } = useChartStable();
-  const ticks = yScale.ticks?.(5) ?? [0];
-
-  return (
-    <g>
-      {ticks.map((tick) => (
-        <text
-          dominantBaseline="middle"
-          fill="var(--chart-foreground)"
-          fontSize={fontSize}
-          key={tick}
-          opacity={0.82}
-          textAnchor="end"
-          x={-12}
-          y={Math.max(0, Math.min(innerHeight, yScale(tick) ?? 0))}
-        >
-          {formatStars(tick)}
-        </text>
-      ))}
-    </g>
-  );
-}
-
-YAxis.displayName = "YAxis";
+const GROWTH_WINDOW_DAYS = 30;
+const REVEAL_MS = 1300;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function SelectionStatsBridge({
   onChange,
@@ -103,9 +89,11 @@ function SelectionStatsBridge({
 }
 
 function RangeStatsPanel({
+  look,
   stats,
   theme,
 }: {
+  look: StarChartLook;
   stats: RangeStats | null;
   theme: ChartTheme;
 }) {
@@ -116,7 +104,7 @@ function RangeStatsPanel({
   return (
     <div
       className="mt-3 grid gap-3 border-t pt-3 text-xs sm:grid-cols-[1fr_auto]"
-      style={{ borderColor: theme.gridColor, color: theme.textColor }}
+      style={{ borderColor: look.gridColor, color: theme.textColor }}
     >
       <div className="min-w-0">
         <div className="font-medium" style={{ color: theme.tooltipText }}>
@@ -142,81 +130,33 @@ function RangeStatsPanel({
   );
 }
 
-// Include years on the landing comparison, which spans multiple years.
-function PreviewAxis() {
-  const { xScale, innerWidth, innerHeight } = useChartStable();
-  const [start, end] = xScale.domain();
-  if (!(start && end)) {
-    return null;
+function getChartStyle(
+  theme: ChartTheme,
+  look: StarChartLook,
+  preview: boolean
+): ChartStyle {
+  const lead = theme.lineColors[0] ?? theme.textColor;
+  const layers: string[] = [];
+  if (!preview && look.surfaceGlow > 0) {
+    layers.push(
+      `radial-gradient(110% 70% at 88% -10%, ${withAlpha(lead, look.surfaceGlow)}, transparent 65%)`
+    );
   }
-  const count = innerWidth < 460 ? 3 : 6;
-  return (
-    <g>
-      {Array.from({ length: count }, (_, index) => {
-        const fraction = index / (count - 1);
-        const date = new Date(
-          start.getTime() + fraction * (end.getTime() - start.getTime())
-        );
-        return (
-          <text
-            fill="var(--chart-label)"
-            fontSize={12}
-            key={date.getTime()}
-            textAnchor="middle"
-            x={xScale(date)}
-            y={innerHeight + 25}
-          >
-            {date.toLocaleDateString("en-US", {
-              month: "short",
-              year: "numeric",
-              timeZone: "UTC",
-            })}
-          </text>
-        );
-      })}
-    </g>
-  );
-}
-PreviewAxis.displayName = "XAxis";
-
-function PreviewEndpoints({ repos, theme }: StarChartProps) {
-  const { xScale, yScale, data, xAccessor, chartPhase } = useChartStable();
-  const latest = data.at(-1);
-  if (!latest || chartPhase !== "ready") {
-    return null;
+  if (theme.id === "terminal" && !preview) {
+    // CRT scanlines: Terminal keeps its phosphor character.
+    layers.push(
+      "repeating-linear-gradient(0deg, #33ff3308 0 1px, transparent 1px 3px)"
+    );
   }
-  return (
-    <g>
-      {repos.map(({ name }, i) => (
-        <circle
-          cx={xScale(xAccessor(latest))}
-          cy={yScale(Number(latest[name]))}
-          fill={theme.lineColors[i]}
-          key={name}
-          r={4.5}
-          stroke={theme.background}
-          strokeWidth={2}
-        />
-      ))}
-    </g>
-  );
-}
-
-// Markers render outside the reveal mask so the last point stays circular.
-PreviewEndpoints.displayName = "SeriesMarkers";
-
-function getChartStyle(theme: ChartTheme, preview: boolean): ChartStyle {
   return {
     ...getChartThemeVars(theme),
+    "--chart-crosshair": withAlpha(theme.tooltipText, look.isLight ? 0.4 : 0.5),
     ...(preview && {
       "--chart-foreground": theme.tooltipText,
       "--chart-tooltip-muted": theme.tooltipText,
-      "--chart-label":
-        "color-mix(in srgb,var(--chart-tooltip-foreground) 80%,transparent)",
-      "--preview-grid":
-        "color-mix(in srgb,var(--chart-tooltip-foreground) 17%,transparent)",
     }),
-    background: preview ? "transparent" : theme.background,
+    backgroundColor: preview ? "transparent" : theme.background,
+    backgroundImage: layers.length > 0 ? layers.join(", ") : undefined,
     color: theme.textColor,
     fontFamily: preview
       ? "var(--font-sans), sans-serif"
@@ -224,99 +164,177 @@ function getChartStyle(theme: ChartTheme, preview: boolean): ChartStyle {
   };
 }
 
-const previewStyle = {
-  lineStyle: { fadeEdges: false, strokeWidth: 2.9 },
-  fillScale: 3,
-  layout: {
-    aspectRatio: "auto",
-    margin: { top: 24, right: 33, bottom: 36, left: 58 },
-    style: { height: "var(--plot-height)", touchAction: "pan-y" },
-  },
+const previewLayout = {
+  aspectRatio: "auto",
+  margin: { top: 18, right: 60, bottom: 34, left: 42 },
+  style: { height: "var(--plot-height)", touchAction: "pan-y" },
 } as const;
-const workspaceStyle = {
-  lineStyle: { fadeEdges: true, strokeWidth: 2.4 },
-  fillScale: 1.8,
-  layout: {
-    aspectRatio: "2 / 1",
-    margin: { top: 24, right: 24, bottom: 36, left: 58 },
-    style: { minHeight: 360 },
-  },
+const workspaceLayout = {
+  aspectRatio: "2.15 / 1",
+  margin: { top: 18, right: 64, bottom: 34, left: 44 },
+  style: { minHeight: 300 },
 } as const;
 
+function splitRepoName(name: string) {
+  const slash = name.indexOf("/");
+  return slash === -1
+    ? { owner: "", repo: name }
+    : { owner: name.slice(0, slash + 1), repo: name.slice(slash + 1) };
+}
+
+/**
+ * Header for the workspace chart: each repo's exact total, big, with its
+ * gain over the last 30 days. Doubles as the legend.
+ */
 function ChartLegend({
-  legendItems,
+  gains,
+  look,
+  theme,
+  windowDays,
 }: {
-  legendItems: ReturnType<typeof getRepoLegendItems>;
+  gains: RepoGain[];
+  look: StarChartLook;
+  theme: ChartTheme;
+  windowDays: number[];
 }) {
+  const single = gains.length === 1;
   return (
-    <div className="mb-3 flex flex-wrap gap-4 text-[13px]">
-      {legendItems.map((item) => (
-        <div
-          className={cn(
-            "flex min-w-0 items-center gap-1.5",
-            // A single repo gets the full row; capping widths only keeps
-            // side-by-side legends from crowding each other out.
-            legendItems.length > 1 && "max-w-[260px]"
-          )}
-          key={item.name}
-        >
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ background: item.color }}
-          />
-          <span className="truncate" data-legend-label title={item.name}>
-            {item.name}
-          </span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums opacity-75">
-            ★ {formatStars(item.stars)}
-          </span>
-        </div>
-      ))}
+    <div
+      className={cn(
+        "mb-4 grid gap-x-6 gap-y-4",
+        // Equal cells keep totals aligned however long the repo names are.
+        single
+          ? "grid-cols-1"
+          : "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
+      )}
+    >
+      {gains.map((item, index) => {
+        const { owner, repo } = splitRepoName(item.name);
+        const days = windowDays[index] ?? GROWTH_WINDOW_DAYS;
+        return (
+          <div className="min-w-0" key={item.name}>
+            <div className="flex min-w-0 items-center gap-2 text-[13px]">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{
+                  background: item.color,
+                  boxShadow: look.isLight
+                    ? undefined
+                    : `0 0 10px ${withAlpha(item.color, 0.8)}`,
+                }}
+              />
+              <span className="truncate" data-legend-label title={item.name}>
+                <span style={{ color: look.labelColor }}>{owner}</span>
+                <span
+                  className="font-medium"
+                  style={{ color: theme.tooltipText }}
+                >
+                  {repo}
+                </span>
+              </span>
+            </div>
+            <div
+              className={cn(
+                "mt-1.5 flex items-baseline gap-x-2.5 gap-y-1.5",
+                single ? "flex-wrap" : "flex-col items-start"
+              )}
+            >
+              <span
+                className={cn(
+                  "font-semibold tabular-nums leading-none tracking-tight",
+                  single ? "text-[30px]" : "text-[22px]"
+                )}
+                style={{ color: theme.tooltipText }}
+              >
+                {item.current.toLocaleString("en-US")}
+              </span>
+              <span
+                className="whitespace-nowrap text-xs tabular-nums"
+                style={{ color: look.labelColor }}
+              >
+                <span className="font-medium" style={{ color: item.color }}>
+                  +{formatCompactStars(item.gain)}
+                </span>{" "}
+                in {days}d
+              </span>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 function StarTooltip({
-  repoNames,
+  look,
+  series,
+  spanMs,
   theme,
-  preview,
 }: {
-  repoNames: string[];
+  look: StarChartLook;
+  series: StarSeries[];
+  spanMs: number;
   theme: ChartTheme;
-  preview: boolean;
 }) {
-  const tooltipRows = (point: Record<string, unknown>): TooltipRow[] =>
-    repoNames.map((name, index) => ({
-      color: theme.lineColors[index % theme.lineColors.length],
-      label: name,
-      value: formatStars(Number(point[name] ?? 0)),
-    }));
-
-  function previewTooltip({ point }: { point: Record<string, unknown> }) {
+  function content({ point }: { point: Record<string, unknown> }) {
+    const rows = series
+      .map(({ color, key }) => ({
+        color,
+        key,
+        value: Number(point[key] ?? 0),
+      }))
+      .sort((a, b) => b.value - a.value);
     return (
-      <TooltipContent
-        rows={tooltipRows(point)}
-        title={(point.date as Date).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-          timeZone: "UTC",
-        })}
-      />
+      <div className="px-3 py-2.5">
+        <div
+          className="mb-2 text-[11px] uppercase tracking-wider"
+          style={{ color: look.labelColor }}
+        >
+          {formatTooltipDate(point.date as Date, spanMs)}
+        </div>
+        <div className="space-y-1.5">
+          {rows.map((row) => (
+            <div
+              className="flex items-center justify-between gap-5 text-[13px]"
+              key={row.key}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-3 w-[3px] shrink-0 rounded-full"
+                  style={{ background: row.color }}
+                />
+                <span
+                  className="max-w-[180px] truncate"
+                  style={{ color: withAlpha(theme.tooltipText, 0.75) }}
+                >
+                  {row.key}
+                </span>
+              </span>
+              <span
+                className="font-semibold tabular-nums"
+                style={{ color: theme.tooltipText }}
+              >
+                {row.value.toLocaleString("en-US")}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
     );
   }
 
   return (
     <ChartTooltip
-      className={preview ? "preview-tooltip" : undefined}
-      content={preview ? previewTooltip : undefined}
+      content={content}
       panelStyle={{
-        minWidth: preview ? 0 : undefined,
-        background: theme.tooltipBg,
-        border: `1px solid ${theme.tooltipBorder}`,
+        minWidth: 0,
+        background: withAlpha(theme.tooltipBg, 0.88),
+        border: `1px solid ${withAlpha(theme.tooltipBorder, 0.7)}`,
+        boxShadow: look.isLight
+          ? "0 12px 32px -12px #0f172a40"
+          : "0 16px 40px -12px #000c",
       }}
-      rows={tooltipRows}
-      showDatePill={!preview}
+      showDatePill={false}
     />
   );
 }
@@ -324,20 +342,49 @@ StarTooltip.displayName = "ChartTooltip";
 
 export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
   function StarChart({ repos, theme, preview = false }, ref) {
-    const { layout, lineStyle, fillScale } = preview
-      ? previewStyle
-      : workspaceStyle;
+    const layout = preview ? previewLayout : workspaceLayout;
+    const look = useMemo(() => getStarChartLook(theme), [theme]);
     const rows = useMemo(() => mergeStarHistories(repos), [repos]);
     const repoNames = useMemo(() => getRepoSeriesKeys(repos), [repos]);
-    const legendItems = useMemo(
-      () => getRepoLegendItems(repos, theme),
+    const series = useMemo<StarSeries[]>(
+      () =>
+        repoNames.map((key, index) => ({
+          color: theme.lineColors[index % theme.lineColors.length],
+          key,
+        })),
+      [repoNames, theme]
+    );
+    const gains = useMemo(
+      () => getGrowthStats(repos, theme, GROWTH_WINDOW_DAYS),
       [repos, theme]
     );
+    // A repo younger than the growth window gained everything since launch:
+    // say "in 5d", not "in 30d".
+    const windowDays = useMemo(
+      () =>
+        repos.map((repo) => {
+          const first = repo.data[0];
+          const last = repo.data.at(-1);
+          if (!(first && last)) {
+            return GROWTH_WINDOW_DAYS;
+          }
+          const ageDays =
+            (new Date(last.date).getTime() - new Date(first.date).getTime()) /
+            DAY_MS;
+          return Math.max(1, Math.min(GROWTH_WINDOW_DAYS, Math.ceil(ageDays)));
+        }),
+      [repos]
+    );
+    const spanMs = useMemo(() => {
+      const first = rows[0]?.date.getTime() ?? 0;
+      const last = rows.at(-1)?.date.getTime() ?? first;
+      return last - first;
+    }, [rows]);
     const [rangeStats, setRangeStats] = useState<RangeStats | null>(null);
     const [showInsights, setShowInsights] = useState(false);
     const chartStyle = useMemo(
-      () => getChartStyle(theme, preview),
-      [theme, preview]
+      () => getChartStyle(theme, look, preview),
+      [theme, look, preview]
     );
 
     if (repos.length === 0 || rows.length === 0) {
@@ -352,52 +399,80 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
       );
     }
 
+    const strokeWidth = series.length === 1 ? 2.5 : 2.25;
+    const fillOpacity = seriesFillOpacity(look, series.length);
+    const labelColor = preview
+      ? withAlpha(theme.tooltipText, 0.62)
+      : look.labelColor;
+    const terminal = theme.id === "terminal";
+
     return (
       <div
-        className={preview ? "preview-chart" : "rounded-lg p-4"}
+        className={preview ? "preview-chart" : "p-4 sm:p-6"}
         ref={ref}
         style={chartStyle}
       >
-        {!preview && legendItems.length > 0 ? (
-          <ChartLegend legendItems={legendItems} />
-        ) : null}
-
-        <AreaChart data={rows} {...layout}>
-          <Grid
-            horizontal
-            stroke={preview ? "var(--preview-grid)" : theme.gridColor}
-            vertical={!preview && repoNames.length <= 2}
+        {preview ? null : (
+          <ChartLegend
+            gains={gains}
+            look={look}
+            theme={theme}
+            windowDays={windowDays}
           />
-          <YAxis />
-          {repoNames.map((name, index) => (
+        )}
+
+        <AreaChart animationDuration={REVEAL_MS} data={rows} {...layout}>
+          <StarGrid
+            baselineColor={
+              preview ? withAlpha(theme.tooltipText, 0.22) : look.baselineColor
+            }
+            color={
+              preview ? withAlpha(theme.tooltipText, 0.09) : look.gridColor
+            }
+            dash={terminal ? "2 4" : undefined}
+          />
+          <StarYAxis color={labelColor} />
+          <StarGlow
+            blur={look.glowBlur}
+            opacity={look.glowOpacity}
+            series={series}
+            strokeWidth={strokeWidth}
+          />
+          {series.map(({ color, key }) => (
             <Area
-              dataKey={name}
-              {...lineStyle}
-              fill={theme.lineColors[index % theme.lineColors.length]}
-              fillOpacity={theme.areaOpacity * fillScale}
+              dataKey={key}
+              fadeEdges={false}
+              fill={color}
+              fillOpacity={fillOpacity}
               gradientToOpacity={0}
-              key={name}
-              markers={{
-                radius: 3,
-                strokeWidth: 2,
-              }}
-              showMarkers={repoNames.length === 2 && rows.length <= 80}
-              stroke={theme.lineColors[index % theme.lineColors.length]}
+              key={key}
+              stroke={color}
+              strokeWidth={strokeWidth}
             />
           ))}
-          {preview && <PreviewEndpoints repos={repos} theme={theme} />}
+          <StarEndpoints
+            background={theme.background}
+            outline={look.outlineTags}
+            series={series}
+            tagText={look.tagText}
+          />
           <SelectionStatsBridge
             onChange={setRangeStats}
             repoNames={repoNames}
             rows={rows}
             theme={theme}
           />
-          {preview ? <PreviewAxis /> : <XAxis numTicks={5} />}
+          <StarXAxis color={labelColor} />
           <StarChartEffect themeId={theme.id} />
-          <StarTooltip preview={preview} repoNames={repoNames} theme={theme} />
+          <StarTooltip
+            look={look}
+            series={series}
+            spanMs={spanMs}
+            theme={theme}
+          />
         </AreaChart>
 
-        <RangeStatsPanel stats={rangeStats} theme={theme} />
+        <RangeStatsPanel look={look} stats={rangeStats} theme={theme} />
         {!preview && repos.length > 1 ? (
           <>
             {/* Optional insights are left out of PNG exports (see export-bar). */}
@@ -407,7 +482,7 @@ export const StarChart = forwardRef<HTMLDivElement, StarChartProps>(
                 className="rounded-md border px-2.5 py-1 text-xs transition-colors hover:opacity-100"
                 onClick={() => setShowInsights((open) => !open)}
                 style={{
-                  borderColor: theme.gridColor,
+                  borderColor: look.gridColor,
                   color: theme.textColor,
                   opacity: showInsights ? 1 : 0.8,
                 }}

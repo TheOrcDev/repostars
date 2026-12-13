@@ -197,3 +197,51 @@ body {
     @apply font-sans;
   }
 }
+
+/* Star chart: latest-point pulse and value-tag entrance (star-chart-layers). */
+@keyframes star-endpoint-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  15% {
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(4.2);
+  }
+}
+
+@keyframes star-endpoint-tag {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.star-endpoint-pulse {
+  opacity: 0;
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: star-endpoint-pulse 2.8s cubic-bezier(0.2, 0.6, 0.3, 1) 0.4s
+    infinite;
+}
+
+.star-endpoint-tag {
+  animation: star-endpoint-tag 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-endpoint-pulse {
+    display: none;
+  }
+  .star-endpoint-tag {
+    animation: none;
+  }
+}

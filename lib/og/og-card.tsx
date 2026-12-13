@@ -1,3 +1,13 @@
+import {
+  calendarTicks,
+  formatAxisTick,
+  formatCompactStars,
+  getStarChartLook,
+  niceStarTicks,
+  seriesFillOpacity,
+  spreadLabels,
+  withAlpha,
+} from "@/components/charts/star-chart-look";
 import { formatStars } from "@/components/charts/star-history-data";
 import {
   LOGO_AREA_POINTS,
@@ -11,7 +21,6 @@ import {
   type OgChart,
   type OgRepo,
   type OgSeries,
-  placeEndLabels,
 } from "@/lib/og/load-og-repos";
 import type { OgFontSet } from "@/lib/og/og-fonts";
 import type { ChartTheme } from "@/lib/themes";
@@ -48,10 +57,12 @@ const PLOT_TOP = 14;
 const X_AXIS_HEIGHT = 30;
 const PLOT_WIDTH = CONTENT_WIDTH - Y_AXIS_WIDTH - END_LABEL_WIDTH;
 const PLOT_HEIGHT = CHART_HEIGHT - PLOT_TOP - X_AXIS_HEIGHT;
-const END_LABEL_MIN_GAP = 30;
+const END_LABEL_MIN_GAP = 34;
+/** Headroom above the tallest line, matching the live chart's y-domain. */
+const Y_HEADROOM = 1.1;
+const GLOW_BLUR = 7;
 const X_LABEL_WIDTH = 200;
 const LINE_WIDTH = 3.5;
-const GLOW_WIDTH = 14;
 const PIXEL_MARKER = 12;
 const MAX_LEGEND_CHIPS = 5;
 
@@ -72,9 +83,11 @@ interface ThemeTreatment {
 
 function treatmentFor(theme: ChartTheme): ThemeTreatment {
   const pixel = theme.id === "8bit";
+  const look = getStarChartLook(theme);
   return {
-    glow: ["neon", "synthwave", "terminal", "aurora"].includes(theme.id),
-    gridDash: theme.id === "terminal" ? "2 6" : "4 6",
+    // Same rule as the live chart: dark surfaces glow, Minimal never does.
+    glow: !(pixel || look.isLight) && look.glowOpacity > 0,
+    gridDash: theme.id === "terminal" ? "2 6" : undefined,
     pixel,
     star: pixel ? "*" : "★",
     titlePrefix: theme.id === "terminal" ? "> " : "",
@@ -149,10 +162,6 @@ function Stars({
 
 function formatExact(value: number) {
   return value.toLocaleString("en-US");
-}
-
-function formatAxisDate(date: Date) {
-  return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
 }
 
 function scaleY(value: number, maxValue: number) {
@@ -515,9 +524,15 @@ function ChartSvg({
   theme: ChartTheme;
   treatment: ThemeTreatment;
 }) {
-  const { maxValue, series } = chart;
-  const gridYs = [0, PLOT_HEIGHT / 2, PLOT_HEIGHT];
-  const showArea = theme.areaOpacity > 0 && !treatment.pixel;
+  const { series } = chart;
+  const maxValue = chart.maxValue * Y_HEADROOM;
+  const look = getStarChartLook(theme);
+  const gridYs = niceStarTicks(chart.maxValue)
+    .filter((tick) => tick > 0)
+    .map((tick) => scaleY(tick, maxValue));
+  const showArea = look.fillTop > 0 && !treatment.pixel;
+  const fillTop = treatment.pixel ? 0 : seriesFillOpacity(look, series.length);
+  const glowPad = GLOW_BLUR * 4;
 
   return (
     <svg
@@ -537,20 +552,28 @@ function ChartSvg({
               y1="0"
               y2="1"
             >
-              <stop
-                offset="0%"
-                stopColor={entry.color}
-                stopOpacity={Math.min(0.45, theme.areaOpacity * 3)}
-              />
+              <stop offset="0%" stopColor={entry.color} stopOpacity={fillTop} />
               <stop offset="100%" stopColor={entry.color} stopOpacity="0" />
             </linearGradient>
           ))}
+        {treatment.glow ? (
+          <filter
+            filterUnits="userSpaceOnUse"
+            height={PLOT_HEIGHT + glowPad * 2}
+            id="line-glow"
+            width={PLOT_WIDTH + glowPad * 2}
+            x={-glowPad}
+            y={-glowPad}
+          >
+            <feGaussianBlur stdDeviation={GLOW_BLUR} />
+          </filter>
+        ) : null}
       </defs>
       {gridYs.map((y) => (
         <line
           key={y}
-          stroke={y === PLOT_HEIGHT ? theme.axisColor : theme.gridColor}
-          strokeDasharray={y === PLOT_HEIGHT ? undefined : treatment.gridDash}
+          stroke={look.gridColor}
+          strokeDasharray={treatment.gridDash}
           strokeWidth={treatment.pixel ? 2 : 1}
           x1="0"
           x2={PLOT_WIDTH}
@@ -558,6 +581,14 @@ function ChartSvg({
           y2={y}
         />
       ))}
+      <line
+        stroke={look.baselineColor}
+        strokeWidth={treatment.pixel ? 2 : 1.25}
+        x1="0"
+        x2={PLOT_WIDTH}
+        y1={PLOT_HEIGHT}
+        y2={PLOT_HEIGHT}
+      />
       {showArea &&
         series.map((entry, index) => (
           <polygon
@@ -566,19 +597,21 @@ function ChartSvg({
             points={areaPoints(entry, maxValue)}
           />
         ))}
-      {treatment.glow &&
-        series.map((entry) => (
-          <polyline
-            fill="none"
-            key={`${entry.name}-glow`}
-            opacity="0.22"
-            points={linePoints(entry, maxValue)}
-            stroke={entry.color}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={GLOW_WIDTH}
-          />
-        ))}
+      {treatment.glow ? (
+        <g filter="url(#line-glow)" opacity={look.glowOpacity}>
+          {series.map((entry) => (
+            <polyline
+              fill="none"
+              key={`${entry.name}-glow`}
+              points={linePoints(entry, maxValue)}
+              stroke={entry.color}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={LINE_WIDTH * 2.2}
+            />
+          ))}
+        </g>
+      ) : null}
       {series.map((entry) =>
         treatment.pixel ? (
           <path
@@ -616,15 +649,22 @@ function ChartSvg({
             y={end.y - PIXEL_MARKER / 2}
           />
         ) : (
-          <circle
-            cx={end.x}
-            cy={end.y}
-            fill={entry.color}
-            key={`${entry.name}-end`}
-            r={6.5}
-            stroke={theme.background}
-            strokeWidth={3}
-          />
+          <g key={`${entry.name}-end`}>
+            <circle
+              cx={end.x}
+              cy={end.y}
+              fill={withAlpha(entry.color, 0.22)}
+              r={13}
+            />
+            <circle
+              cx={end.x}
+              cy={end.y}
+              fill={entry.color}
+              r={6}
+              stroke={theme.background}
+              strokeWidth={3}
+            />
+          </g>
         );
       })}
     </svg>
@@ -642,25 +682,45 @@ function Chart({
   theme: ChartTheme;
   treatment: ThemeTreatment;
 }) {
-  const { dates, maxValue, series } = chart;
-  const labelSize = treatment.pixel ? 11 : 16;
-  const yTicks = [maxValue, maxValue / 2, 0].map((value, index) => ({
-    label: formatStars(Math.round(value)),
-    y: PLOT_TOP + (index * PLOT_HEIGHT) / 2,
+  const { dates, series } = chart;
+  const maxValue = chart.maxValue * Y_HEADROOM;
+  const look = getStarChartLook(theme);
+  const labelSize = treatment.pixel ? 11 : 15;
+  const labelColor = look.labelColor;
+  const yTicks = niceStarTicks(chart.maxValue).map((value) => ({
+    label: formatCompactStars(value),
+    y: PLOT_TOP + scaleY(value, maxValue),
   }));
-  const xTicks = [
-    { align: "flex-start", label: formatAxisDate(dates[0]), left: 0 },
-    {
-      align: "center",
-      label: formatAxisDate(dates[Math.floor(dates.length / 2)]),
-      left: PLOT_WIDTH / 2 - X_LABEL_WIDTH / 2,
-    },
-    { align: "flex-end", label: "Today", left: PLOT_WIDTH - X_LABEL_WIDTH },
-  ] as const;
+  const first = dates[0];
+  const last = dates.at(-1);
+  const spanMs = first && last ? last.getTime() - first.getTime() : 0;
+  const { grain, ticks } =
+    first && last && spanMs > 0
+      ? calendarTicks(first, last, 6)
+      : { grain: "day" as const, ticks: [] as Date[] };
+  const xTicks = ticks.map((date, index) => {
+    const center =
+      ((date.getTime() - (first?.getTime() ?? 0)) / Math.max(1, spanMs)) *
+      PLOT_WIDTH;
+    return {
+      label: formatAxisTick(date, grain, index === 0),
+      left: Math.min(
+        PLOT_WIDTH - X_LABEL_WIDTH / 2,
+        Math.max(-X_LABEL_WIDTH / 2 + 30, center - X_LABEL_WIDTH / 2)
+      ),
+    };
+  });
   const endYs = series.map(
     (entry) => PLOT_TOP + scaleY(entry.values.at(-1) ?? 0, maxValue)
   );
-  const placed = placeEndLabels(endYs, END_LABEL_MIN_GAP);
+  const placed = spreadLabels(
+    endYs,
+    END_LABEL_MIN_GAP,
+    PLOT_TOP,
+    PLOT_TOP + PLOT_HEIGHT
+  );
+  const tagHeight = treatment.pixel ? 22 : 30;
+  const outline = look.outlineTags;
 
   return (
     <div
@@ -675,7 +735,7 @@ function Chart({
         <div
           key={`y-${tick.y}`}
           style={{
-            color: theme.textColor,
+            color: labelColor,
             display: "flex",
             fontSize: labelSize,
             justifyContent: "flex-end",
@@ -702,10 +762,10 @@ function Chart({
         <div
           key={`x-${tick.label}`}
           style={{
-            color: theme.textColor,
+            color: labelColor,
             display: "flex",
             fontSize: labelSize,
-            justifyContent: tick.align,
+            justifyContent: "center",
             left: Y_AXIS_WIDTH + tick.left,
             position: "absolute",
             top: PLOT_TOP + PLOT_HEIGHT + 12,
@@ -716,26 +776,29 @@ function Chart({
         </div>
       ))}
       {series.map((entry, index) => {
-        const y = placed[index];
-        if (y === null) {
-          return null;
-        }
+        const y = placed[index] ?? endYs[index] ?? 0;
         return (
           <div
             key={`end-${entry.name}`}
             style={{
-              color: entry.color,
+              alignItems: "center",
+              background: outline ? theme.background : entry.color,
+              border: outline ? `2px solid ${entry.color}` : "none",
+              borderRadius: treatment.pixel ? 0 : 9,
+              color: outline ? entry.color : look.tagText,
               display: "flex",
               fontFamily: fonts.heading,
-              fontSize: treatment.pixel ? 13 : 20,
+              fontSize: treatment.pixel ? 11 : 17,
               fontWeight: fonts.headingWeight,
-              left: Y_AXIS_WIDTH + PLOT_WIDTH + 14,
+              height: tagHeight,
+              left: Y_AXIS_WIDTH + PLOT_WIDTH + 22,
+              padding: "0 10px",
               position: "absolute",
-              top: y - (treatment.pixel ? 8 : 13),
+              top: y - tagHeight / 2,
               whiteSpace: "nowrap",
             }}
           >
-            {formatStars(entry.stars)}
+            {formatCompactStars(entry.stars)}
           </div>
         );
       })}
