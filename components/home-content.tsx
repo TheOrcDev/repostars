@@ -1,15 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type ReactNode, Suspense, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { preloadChartEffects } from "@/components/charts/star-chart-effect";
 import { RepoChips } from "@/components/repo-chips";
 import { RepoSearch } from "@/components/repo-search";
 import { ThemePicker } from "@/components/theme-picker";
 import { useRepos } from "@/hooks/use-repos";
+import type { ExampleData } from "@/lib/example-series";
 import { Comparison } from "./comparison";
-import type { ExampleData } from "./example";
 import { Hero } from "./hero";
 
 const ChartSection = dynamic(() =>
@@ -52,27 +52,23 @@ export function HomeContent({
   }, [hasRepos, restoring, loading]);
 
   if (!(hasRepos || restoring)) {
-    const fallback = (
-      <div className="preview preview-loading" role="status">
-        Loading comparison…
-      </div>
-    );
     return (
       <div className="landing">
         {header}
         <main>
           <Hero error={error} loading={loading} onAdd={addRepo} />
-          <Suspense fallback={fallback}>
-            {themeReady && example ? (
-              <Comparison
-                example={example}
-                onThemeChange={setThemeId}
-                theme={theme}
-              />
-            ) : (
-              fallback
-            )}
-          </Suspense>
+          {example ? (
+            <Comparison
+              example={example}
+              onThemeChange={setThemeId}
+              theme={theme}
+              themeKnown={themeReady}
+            />
+          ) : (
+            <div className="preview preview-loading" role="status">
+              Loading comparison…
+            </div>
+          )}
         </main>
         {footer}
       </div>

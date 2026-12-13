@@ -6,10 +6,14 @@ import { memo, useId } from "react";
 import { useChartStable } from "./chart-context";
 import {
   calendarTicks,
+  END_TAG,
+  endTagWidth,
+  endTagYs,
   formatAxisTick,
   formatCompactStars,
-  niceStarTicks,
-  spreadLabels,
+  maxXTicks,
+  starYTicks,
+  X_LABEL_EDGE,
 } from "./star-chart-look";
 
 /**
@@ -29,19 +33,12 @@ export interface StarSeries {
   key: string;
 }
 
-const TAG_HEIGHT = 20;
-const TAG_GAP = 23;
-const TAG_OFFSET = 12;
-const TAG_CHAR_WIDTH = 6.7;
-const TAG_PADDING = 14;
-const X_LABEL_EDGE = 26;
-const X_LABEL_MIN_SPACING = 78;
+const TAG_HEIGHT = END_TAG.height;
+const TAG_OFFSET = END_TAG.offset;
 
 function useYTicks(target: number) {
   const { yScale } = useChartStable();
-  const top = Number(yScale.domain()[1] ?? 0);
-  // The y-domain is padded 10% above the tallest series; tick the data range.
-  return niceStarTicks(top / 1.1, target).filter((tick) => tick <= top);
+  return starYTicks(Number(yScale.domain()[1] ?? 0), target);
 }
 
 /** Horizontal hairlines at the y ticks plus a firmer baseline. */
@@ -133,8 +130,7 @@ export function StarXAxis({
   if (!(start && end) || innerWidth <= 0) {
     return null;
   }
-  const maxTicks = Math.max(2, Math.floor(innerWidth / X_LABEL_MIN_SPACING));
-  const { grain, ticks } = calendarTicks(start, end, maxTicks);
+  const { grain, ticks } = calendarTicks(start, end, maxXTicks(innerWidth));
   return (
     <g className="chart-grid">
       {ticks.map((date, index) => {
@@ -264,12 +260,7 @@ export function StarEndpoints({
   }
   const x = xScale(xAccessor(latest)) ?? innerWidth;
   const ys = series.map(({ key }) => yScale(Number(latest[key] ?? 0)) ?? 0);
-  const tagYs = spreadLabels(
-    ys,
-    TAG_GAP,
-    TAG_HEIGHT / 2 - 6,
-    innerHeight - TAG_HEIGHT / 2 + 6
-  );
+  const tagYs = endTagYs(ys, innerHeight);
 
   return (
     <g data-shader-reveal-anchor="" pointerEvents="none">
@@ -277,7 +268,7 @@ export function StarEndpoints({
         const y = ys[index] ?? 0;
         const tagY = tagYs[index] ?? y;
         const label = formatCompactStars(Number(latest[key] ?? 0));
-        const tagWidth = label.length * TAG_CHAR_WIDTH + TAG_PADDING;
+        const tagWidth = endTagWidth(label);
         const delay = `${index * 70}ms`;
         return (
           <g key={key}>

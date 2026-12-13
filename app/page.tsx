@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
 import { Suspense } from "react";
-import { getExample } from "@/components/example";
+import { type ExampleData, getExample } from "@/components/example";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { HomeContent } from "@/components/home-content";
@@ -57,11 +57,14 @@ export async function generateMetadata({
   };
 }
 
-async function Workspace({ searchParams }: PageProps) {
+async function Workspace({
+  example,
+  searchParams,
+}: PageProps & { example: Promise<ExampleData> }) {
   const { repos } = await searchParamsCache.parse(searchParams);
   return (
     <HomeContent
-      example={repos ? null : getExample()}
+      example={repos ? null : await example}
       footer={<Footer />}
       header={<Header />}
     />
@@ -69,6 +72,9 @@ async function Workspace({ searchParams }: PageProps) {
 }
 
 export default function Home(props: PageProps) {
+  // Started in the static shell so the example is prerendered (and
+  // revalidated in the background) instead of fetched on each visit.
+  const example = getExample();
   return (
     <Suspense
       fallback={
@@ -77,7 +83,7 @@ export default function Home(props: PageProps) {
         </p>
       }
     >
-      <Workspace {...props} />
+      <Workspace {...props} example={example} />
     </Suspense>
   );
 }
