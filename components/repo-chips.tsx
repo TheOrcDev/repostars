@@ -1,25 +1,13 @@
 "use client";
 
-import { Badge } from "@/components/ui/badge";
+import { X } from "lucide-react";
 import { themes } from "@/lib/themes";
-
-interface RepoChip {
-  name: string;
-  stars: number;
-}
 
 interface RepoChipsProps {
   disabled: boolean;
   onRemove: (name: string) => void;
-  repos: RepoChip[];
+  repos: string[];
   themeId: string;
-}
-
-function formatStars(n: number) {
-  if (n >= 1000) {
-    return `${(n / 1000).toFixed(1)}k`;
-  }
-  return n.toString();
 }
 
 export function RepoChips({
@@ -28,42 +16,48 @@ export function RepoChips({
   themeId,
   onRemove,
 }: RepoChipsProps) {
-  const theme = themes[themeId];
-
-  if (repos.length === 0) {
-    return null;
-  }
-
+  const { lineColors } = themes[themeId];
   return (
-    <div className="flex flex-wrap gap-2">
-      {repos.map((repo, i) => (
-        <Badge
-          className="h-auto max-w-full shrink gap-2 py-1 pr-1 pl-2.5 font-normal text-sm"
-          key={repo.name}
-          variant="outline"
+    <ul
+      aria-hidden={!repos.length}
+      aria-label="Compared repositories"
+      className="mb-5 flex min-h-10 flex-wrap gap-2 text-white"
+      data-slot="workspace-repos"
+    >
+      {repos.map((name, i) => (
+        <li
+          className="flex max-w-full items-center gap-1.5 rounded-full border border-white/25 bg-[#0c122ad9] pr-0.5 pl-3 text-[13px] shadow-sm backdrop-blur-md sm:gap-2 sm:pl-3.5 sm:text-sm"
+          key={name}
         >
           <span
             aria-hidden="true"
-            className="size-2.5 shrink-0 rounded-full"
-            style={{
-              background: theme.lineColors[i % theme.lineColors.length],
-            }}
+            className="size-2 shrink-0 rounded-full ring-1 ring-white/20"
+            style={{ background: lineColors[i % lineColors.length] }}
           />
-          <span className="min-w-0 truncate">{repo.name}</span>
-          <span className="shrink-0 text-muted-foreground">
-            ★ {formatStars(repo.stars)}
-          </span>
+          <a
+            aria-label={`Open ${name} on GitHub in a new tab`}
+            className="flex min-w-0 hover:underline"
+            href={`https://github.com/${name}`}
+            rel="noopener noreferrer"
+            target="_blank"
+            title={name}
+          >
+            <span className="truncate text-white/75">{name.split("/")[0]}</span>
+            <span className="max-w-full shrink-0 truncate font-medium">
+              /{name.split("/")[1]}
+            </span>
+          </a>
           <button
-            aria-label={`Remove ${repo.name}`}
-            className="ml-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`Remove ${name}`}
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/15 hover:text-white disabled:opacity-50"
             disabled={disabled}
-            onClick={() => onRemove(repo.name)}
+            onClick={() => onRemove(name)}
             type="button"
           >
-            ×
+            <X aria-hidden size={15} />
           </button>
-        </Badge>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

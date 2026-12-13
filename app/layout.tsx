@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import "./globals.css";
 import "./landing.css";
+import "./workspace.css";
 import { Analytics } from "@vercel/analytics/next";
 
 import { Geist, Instrument_Serif, Oxanium, PT_Mono } from "next/font/google";

@@ -1,0 +1,167 @@
+/* Shared landing shell, with a tighter composition around the chart. */
+.landing.workspace {
+  footer {
+    border: none;
+  }
+
+  footer > div {
+    max-width: 72rem;
+    padding-block: 20px 32px;
+    font-size: 13px;
+  }
+
+  & > main {
+    padding-bottom: 42px;
+  }
+
+  .landscape {
+    height: clamp(520px, 42vw, 680px);
+  }
+
+  .workspace-heading {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    padding: 28px 0 22px;
+    text-shadow: 0 2px 8px #0007;
+  }
+
+  h1 {
+    font-size: clamp(42px, 5vw, 58px);
+    font-weight: 600;
+    line-height: 1;
+    color: white;
+    letter-spacing: -0.06em;
+  }
+
+  h1 em {
+    font-family: var(--font-accent), serif;
+    font-size: 1.1em;
+    font-weight: 400;
+    color: #d5c9ff;
+    letter-spacing: -0.03em;
+  }
+
+  .lookup {
+    width: min(45%, 430px);
+    margin: 0 0 0 auto;
+    text-shadow: none;
+  }
+
+  .lookup [data-slot="button-group"] {
+    padding: 5px 5px 5px 16px;
+    border-radius: 15px;
+  }
+
+  .lookup input,
+  .lookup button {
+    height: 38px;
+  }
+
+  .lookup button {
+    padding: 0 14px;
+    border-radius: 10px;
+  }
+
+  .lookup input {
+    padding: 0 10px;
+  }
+
+  /* Fit five 180px legend cells, four gaps and chart padding on desktop. */
+  .preview {
+    max-width: none;
+    backdrop-filter: blur(20px);
+  }
+
+  [data-slot="chart-options"] {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 6px 8px 14px;
+  }
+
+  .workspace-share {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  [data-slot="chart-options"] > button,
+  .workspace-share button {
+    min-width: 40px;
+    height: 40px;
+    background: var(--card);
+    border-radius: 12px;
+  }
+
+  [data-slot="chart-options"] button:hover {
+    color: var(--ink);
+    border-color: var(--ink);
+  }
+
+  @media (max-width: 800px) {
+    .workspace-heading {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      padding: 16px 0;
+    }
+
+    .lookup {
+      width: 100%;
+      max-width: none;
+    }
+  }
+
+  @media (max-width: 639px) {
+    [data-slot="chart-options"] {
+      gap: 4px;
+      padding: 4px 3px 9px;
+    }
+
+    .workspace-share > div {
+      gap: 4px;
+    }
+
+    [data-slot="chart-options"] > button {
+      gap: 5px;
+      padding: 0 7px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 479px) {
+    [data-slot="workspace-repos"]:has(li:nth-child(3)) li {
+      max-width: calc(50% - 4px);
+    }
+
+    [data-slot="workspace-repos"]:has(li:nth-child(3))
+      li:last-child:nth-child(odd) {
+      max-width: 100%;
+    }
+  }
+
+  @media (max-width: 370px) {
+    [data-slot="chart-options"] > button svg:first-child {
+      display: none;
+    }
+
+    .workspace-share button {
+      min-width: 34px;
+      padding: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #compare {
+      animation: workspace-enter 360ms ease-out;
+    }
+  }
+}
+
+@keyframes workspace-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
