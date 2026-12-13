@@ -10,6 +10,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { SITE_SHARE_IMAGE } from "@/lib/og/share-image";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -66,21 +67,14 @@ export const metadata: Metadata = {
     title: "RepoStars — GitHub Star History Charts",
     description:
       "Track, compare, and visualize GitHub star history with beautiful themeable charts. Compare up to 5 repos, export as PNG, share with a link.",
-    images: [
-      {
-        url: "/api/og?ogv=5",
-        width: 1200,
-        height: 630,
-        alt: "RepoStars — GitHub Star History Charts with Themes",
-      },
-    ],
+    images: [SITE_SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "RepoStars — GitHub Star History Charts",
     description:
       "Track, compare, and visualize GitHub star history with beautiful themeable charts. 20 themes, PNG export, shareable links.",
-    images: ["/api/og?ogv=5"],
+    images: [{ alt: SITE_SHARE_IMAGE.alt, url: SITE_SHARE_IMAGE.url }],
     creator: "@theorcdev",
   },
   robots: {

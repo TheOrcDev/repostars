@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "og:preview": "node --import tsx scripts/render-og-matrix.mts"
+    "og:preview": "node --import tsx scripts/render-og-matrix.mts",
+    "og:site": "node --import tsx scripts/render-site-og.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",
@@ -58,6 +59,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.35",
+    "sharp": "0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
