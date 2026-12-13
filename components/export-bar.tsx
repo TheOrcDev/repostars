@@ -6,7 +6,6 @@ import {
   LinkSimple,
   XLogo,
 } from "@phosphor-icons/react";
-import { toPng } from "html-to-image";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -131,25 +130,23 @@ function useShareActions({
     }
     setExporting(true);
     try {
+      const { toPng } = await import("html-to-image");
       const saved = await withDesktopChartLayout(chart, async () => {
         const restoreLabels = relaxLabelClipping(chart);
         try {
-          const dataUrl = await toPng(
-            chart.querySelector<HTMLElement>("[data-studio-artwork]") ?? chart,
-            {
-              backgroundColor: theme.background,
-              // Optional insights and their toggle never belong in the image,
-              // nor does the live shader effect's WebGL canvas.
-              filter: (node) =>
-                !(
-                  node instanceof HTMLElement &&
-                  ("exportExclude" in node.dataset ||
-                    node.dataset.slot === "chart-shader-reveal")
-                ),
-              pixelRatio: 2,
-              skipFonts: true,
-            }
-          );
+          const dataUrl = await toPng(chart, {
+            backgroundColor: theme.background,
+            // Optional insights and their toggle never belong in the image,
+            // nor does the live shader effect's WebGL canvas.
+            filter: (node) =>
+              !(
+                node instanceof HTMLElement &&
+                ("exportExclude" in node.dataset ||
+                  node.dataset.slot === "chart-shader-reveal")
+              ),
+            pixelRatio: 2,
+            skipFonts: true,
+          });
           return saveChartFile(
             new File(
               [await dataUrlToBlob(dataUrl)],
@@ -214,7 +211,7 @@ interface ShareActionsProps {
   exporting: boolean;
   onCopyEmbed: () => void;
   onCopyLink: () => void;
-  onExportPng: () => void;
+  onExportPng?: () => void;
   onShareOnX: () => void;
 }
 
@@ -272,8 +269,9 @@ function ShareActions({
   return (
     <div className="flex shrink-0 items-center gap-2">
       <TooltipProvider>
-        {shareActions.map(
-          ({ busy, icon: Icon, key, label, onClick, srLabel }) => (
+        {shareActions
+          .filter((action) => action.onClick)
+          .map(({ busy, icon: Icon, key, label, onClick, srLabel }) => (
             <Tooltip key={key}>
               <TooltipTrigger asChild>
                 <Button
@@ -302,8 +300,7 @@ function ShareActions({
                 {label}
               </TooltipContent>
             </Tooltip>
-          )
-        )}
+          ))}
       </TooltipProvider>
     </div>
   );
@@ -322,7 +319,7 @@ export function HeaderShareActions({
       exporting={exporting}
       onCopyEmbed={copyEmbed}
       onCopyLink={copyLink}
-      onExportPng={exportPng}
+      onExportPng={theme.id === "8bit" ? exportPng : undefined}
       onShareOnX={shareOnX}
     />
   );

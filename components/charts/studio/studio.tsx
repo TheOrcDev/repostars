@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useQueryStates } from "nuqs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getChartEffect } from "@/lib/chart-effects";
 import type { ChartTheme } from "@/lib/themes";
 import {
@@ -69,6 +70,16 @@ export function Studio({
   const [hover, inspect] = useState<number | null>(null);
   const [insights, show] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  // The new workspace exposes a dedicated row above the plot. Standalone
+  // charts and the earlier workspace keep controls below the artwork.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setSlot(
+      host.current
+        ?.closest("#compare")
+        ?.querySelector<HTMLElement>('[data-slot="chart-options"]') ?? null
+    );
+  }, []);
   const playback = usePlayback(Number(options.duration));
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
@@ -105,6 +116,20 @@ export function Studio({
     }
     return Math.max(0, Math.min(1, (x - box.left) / (box.right - box.left)));
   }
+  const panel = (
+    <Panel
+      {...playback}
+      colors={colors}
+      description={description}
+      options={options}
+      repos={repos}
+      set={(value) => {
+        playback.scrub(1);
+        setOptions(value);
+      }}
+      theme={theme}
+    />
+  );
   const inspecting = hover !== null && progress === 1 && !playback.playing;
   return (
     <>
@@ -181,18 +206,14 @@ export function Studio({
           />
         )}
       </div>
-      <Panel
-        {...playback}
-        colors={colors}
-        description={description}
-        options={options}
-        repos={repos}
-        set={(value) => {
-          playback.scrub(1);
-          setOptions(value);
-        }}
-        theme={theme}
-      />
+      {slot
+        ? createPortal(
+            <div className="col-span-full min-w-0 overflow-hidden rounded-xl">
+              {panel}
+            </div>,
+            slot
+          )
+        : panel}
       {repos.length > 1 && (
         <div
           className="border-t px-5 py-3"

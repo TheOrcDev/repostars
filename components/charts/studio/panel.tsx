@@ -32,7 +32,7 @@ interface Props {
   theme: ChartTheme;
 }
 const button =
-  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50 aria-expanded:bg-foreground aria-expanded:text-background aria-pressed:bg-foreground aria-pressed:text-background";
+  "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50 aria-expanded:bg-foreground aria-expanded:text-background! aria-pressed:bg-foreground aria-pressed:text-background!";
 const title = "mb-2 block text-xs font-medium text-muted-foreground";
 const samples = {
   glow: "M1 22L17 14L27 17L45 4L55 7L72 1",
@@ -364,6 +364,7 @@ export function Panel(
         {
           "--background": theme.background,
           "--foreground": theme.tooltipText,
+          "--ink": theme.tooltipText,
           "--muted": withAlpha(theme.tooltipText, 0.09),
           "--muted-foreground": withAlpha(theme.tooltipText, 0.76),
           "--border": withAlpha(theme.tooltipText, 0.2),
