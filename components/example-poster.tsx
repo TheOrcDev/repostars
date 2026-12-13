@@ -242,7 +242,7 @@ export function ExamplePoster({
             <svg
               aria-hidden="true"
               className="example-poster-mark example-poster-end"
-              key={color + label}
+              key={`${color}-${i.toString()}`}
               style={{ top: `${top}%` }}
             >
               <g className="example-poster-dots">

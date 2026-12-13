@@ -41,12 +41,12 @@ export interface PosterXTick {
   /** Plot widths, as `maxXTicks` buckets, where this label shows. */
   buckets: number[];
   /** Plot widths below which the label anchors to the end / start edge. */
-  endBelow: number | null;
+  endBelow: number;
   id: string;
   label: string;
   /** 0–100 across the plot. */
   left: number;
-  startBelow: number | null;
+  startBelow: number;
 }
 
 export interface PosterGeometry {
@@ -79,7 +79,7 @@ function xTickSets(start: Date, end: Date) {
 }
 
 /** Just under `px`, for "narrower than" queries without `<` in the CSS. */
-const below = (px: number) => `${round(px) - 0.02}px`;
+const below = (px: number) => `${(round(px) - 0.02).toFixed(2)}px`;
 
 /** Container query for plots whose `maxXTicks` equals `bucket`. */
 function bucketQuery(bucket: number, last: number) {
@@ -100,10 +100,10 @@ function bucketQuery(bucket: number, last: number) {
 function anchorRule(tick: PosterXTick): string[] {
   const nearStart = tick.left < 50;
   const limit = nearStart ? tick.startBelow : tick.endBelow;
-  if (limit === null) {
-    return [];
-  }
   const anchor = nearStart ? "start" : "end";
+  if (!Number.isFinite(limit)) {
+    return [`[data-poster-plot] .${tick.id} text{text-anchor:${anchor}}`];
+  }
   return [
     `@container ${POSTER_CONTAINER} (max-width:${below(limit)}){[data-poster-plot] .${tick.id} text{text-anchor:${anchor}}}`,
   ];
@@ -125,11 +125,15 @@ function buildXTicks(start: Date, end: Date) {
         span > 0 ? ((date.getTime() - start.getTime()) / span) * 100 : 0;
       const tick = byLabel.get(id) ?? {
         buckets: [],
-        endBelow: left >= 100 ? null : (X_LABEL_EDGE * 100) / (100 - left),
+        endBelow:
+          left >= 100
+            ? Number.POSITIVE_INFINITY
+            : (X_LABEL_EDGE * 100) / (100 - left),
         id: `x${byLabel.size}`,
         label,
         left: round(left),
-        startBelow: left <= 0 ? null : (X_LABEL_EDGE * 100) / left,
+        startBelow:
+          left <= 0 ? Number.POSITIVE_INFINITY : (X_LABEL_EDGE * 100) / left,
       };
       tick.buckets.push(bucket);
       byLabel.set(id, tick);

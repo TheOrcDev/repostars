@@ -106,4 +106,30 @@ describe("buildPosterGeometry", () => {
     const fromSnapshot = buildPosterGeometry(snapshot.series);
     expect(fromSnapshot?.lines).toHaveLength(snapshot.series.length);
   });
+
+  it("anchors ticks that land directly on the right edge at every width", () => {
+    const newYear = buildPosterGeometry([
+      {
+        data: [
+          { date: "2023-06-01", stars: 0 },
+          { date: "2027-01-01", stars: 100_000 },
+        ],
+        estimated: false,
+        name: "a/one",
+      },
+      {
+        data: [
+          { date: "2023-06-01", stars: 0 },
+          { date: "2027-01-01", stars: 80_000 },
+        ],
+        estimated: false,
+        name: "b/two",
+      },
+    ]);
+    const edgeTick = newYear?.xTicks.find((t) => t.label === "2027");
+    expect(edgeTick?.left).toBe(100);
+    expect(newYear?.css).toContain(
+      `[data-poster-plot] .${edgeTick?.id} text{text-anchor:end}`
+    );
+  });
 });
