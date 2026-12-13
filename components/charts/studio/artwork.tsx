@@ -1,10 +1,26 @@
 import { memo, useId } from "react";
+import type { ChartTheme } from "@/lib/themes";
 import {
   formatCompactStars as compact,
+  seriesFillOpacity,
   spreadLabels,
   withAlpha,
 } from "../star-chart-look";
 import type { Model } from "./model";
+
+/**
+ * The chart face: a theme's own font (Terminal's Courier, 8-Bit's pixel
+ * face) or the site's chart font. Standalone files (SVG, PNG, video) cannot
+ * resolve CSS variables or web fonts, so they name a system fallback.
+ */
+export function chartFont(theme: ChartTheme, standalone = false) {
+  if (theme.fontFamily) {
+    return theme.fontFamily;
+  }
+  return standalone
+    ? "Geist, Arial, sans-serif"
+    : "var(--font-chart), Geist, Arial, sans-serif";
+}
 
 function shortName(name: string, limit: number) {
   if (name.length <= limit) {
@@ -21,19 +37,44 @@ const Layers = memo(function Layers({
   model: Model;
   id: string;
 }) {
-  const { lines, box, options, width, height, theme, x, y, times, ticks } =
-    model;
+  const {
+    lines,
+    look,
+    box,
+    options,
+    width,
+    height,
+    theme,
+    x,
+    y,
+    times,
+    ticks,
+  } = model;
   const { left, right, top, bottom } = box;
-  const ink = theme.tooltipText;
-  const glow = options.style === "glow";
+  const terminal = theme.id === "terminal";
+  const glow = options.style === "glow" && look.glowOpacity > 0;
   const hatch = options.style === "hatch";
+  // Minimal keeps its flat lines: the theme sets the fill depth, the style
+  // only decides whether there is a fill at all.
+  const fillTop = seriesFillOpacity(look, lines.length);
+  const filled = options.style !== "line" && fillTop > 0;
   return (
     <>
       <defs>
-        <radialGradient cx="80%" cy="0%" id={`${id}sky`} r="80%">
-          <stop stopColor={lines[0].color} stopOpacity=".13" />
-          <stop offset="1" stopColor={lines[0].color} stopOpacity="0" />
+        <radialGradient cx="88%" cy="-10%" id={`${id}sky`} r="90%">
+          <stop stopColor={lines[0].color} stopOpacity={look.surfaceGlow} />
+          <stop offset=".65" stopColor={lines[0].color} stopOpacity="0" />
         </radialGradient>
+        {terminal && (
+          <pattern
+            height="3"
+            id={`${id}scan`}
+            patternUnits="userSpaceOnUse"
+            width="3"
+          >
+            <rect fill="#33ff33" fillOpacity=".03" height="1" width="3" />
+          </pattern>
+        )}
         <pattern
           height="6"
           id={`${id}stripe`}
@@ -51,24 +92,26 @@ const Layers = memo(function Layers({
         </mask>
         {lines.map(({ name, color }, i) => (
           <linearGradient id={id + i} key={name} x1="0" x2="0" y1="0" y2="1">
-            <stop
-              stopColor={color}
-              stopOpacity={0.42 / Math.sqrt(lines.length)}
-            />
-            <stop offset="1" stopColor={color} stopOpacity=".015" />
+            <stop stopColor={color} stopOpacity={fillTop} />
+            <stop offset="1" stopColor={color} stopOpacity="0" />
           </linearGradient>
         ))}
       </defs>
       <rect fill={theme.background} height={height} width={width} />
-      {glow && <rect fill={`url(#${id}sky)`} height={height} width={width} />}
-      <g fill={withAlpha(ink, 0.72)} fontSize="11">
+      {look.surfaceGlow > 0 && (
+        <rect fill={`url(#${id}sky)`} height={height} width={width} />
+      )}
+      {terminal && (
+        <rect fill={`url(#${id}scan)`} height={height} width={width} />
+      )}
+      <g fill={look.labelColor} fontSize="11">
         {ticks.map((t) => (
           <g key={t} transform={`translate(0 ${y(t)})`}>
             {options.grid && (
               <path
                 d={`M${left} 0H${right}`}
-                stroke={withAlpha(ink, 0.14)}
-                strokeDasharray="3 4"
+                stroke={look.gridColor}
+                strokeDasharray={terminal ? "2 4" : "3 4"}
               />
             )}
             <text textAnchor="end" x={left - 9} y={4}>
@@ -79,24 +122,25 @@ const Layers = memo(function Layers({
         {times.map(({ time, text }) => (
           <g key={time} transform={`translate(${x(time)} ${bottom})`}>
             {options.grid && (
-              <path d={`M0 0V${top - bottom}`} stroke={withAlpha(ink, 0.065)} />
+              <path
+                d={`M0 0V${top - bottom}`}
+                stroke={withAlpha(theme.textColor, look.isLight ? 0.07 : 0.06)}
+              />
             )}
-            <path d="M0 0v5" stroke={withAlpha(ink, 0.35)} />
+            <path d="M0 0v5" stroke={look.baselineColor} />
             <text textAnchor="middle" y={23}>
               {text}
             </text>
           </g>
         ))}
-        <path d={`M${left} ${bottom}H${right}`} stroke={withAlpha(ink, 0.22)} />
+        <path d={`M${left} ${bottom}H${right}`} stroke={look.baselineColor} />
       </g>
       <g clipPath={`url(#${id}clip)`} data-traces="">
         {lines.map(
           ({ color, path, fill, name }, i) =>
             path && (
               <g key={name}>
-                {options.style !== "line" && (
-                  <path d={fill} fill={`url(#${id + i})`} />
-                )}
+                {filled && <path d={fill} fill={`url(#${id + i})`} />}
                 {hatch && (
                   <path
                     d={fill}
@@ -109,7 +153,8 @@ const Layers = memo(function Layers({
                   <path
                     d={path}
                     fill="none"
-                    opacity=".12"
+                    // Dark themes glow, light ones barely, Terminal burns.
+                    opacity={look.glowOpacity * 0.22}
                     stroke={color}
                     strokeLinejoin="round"
                     strokeWidth="10"
@@ -245,8 +290,8 @@ function Legend({ model, time }: { model: Model; time: number }) {
             </text>
             <text
               data-counter=""
+              fill={model.look.labelColor}
               fontSize="11"
-              opacity=".85"
               y={narrow ? 39 : 51}
             >
               {growth(model, i, time)}
@@ -259,7 +304,9 @@ function Legend({ model, time }: { model: Model; time: number }) {
 }
 
 function Markers({ model, time }: { model: Model; time: number }) {
-  const { lines, x, y, box, theme, end } = model;
+  const { lines, x, y, box, theme, end, look } = model;
+  // Filled value tags, as before the studio; Terminal keeps its outlines.
+  const outline = look.outlineTags;
   const positions = spreadLabels(
     lines.map((s) => y(s.value(time))),
     24,
@@ -298,7 +345,7 @@ function Markers({ model, time }: { model: Model; time: number }) {
               <g>
                 <path d={`M5 0L11 ${dy}`} stroke={color} />
                 <rect
-                  fill={theme.background}
+                  fill={outline ? theme.background : color}
                   height="20"
                   rx="5"
                   stroke={color}
@@ -307,8 +354,9 @@ function Markers({ model, time }: { model: Model; time: number }) {
                   y={dy - 10}
                 />
                 <text
-                  fill={theme.tooltipText}
+                  fill={outline ? theme.tooltipText : look.tagText}
                   fontSize="11"
+                  fontWeight={outline ? undefined : 600}
                   textAnchor="middle"
                   x="34"
                   y={dy + 4}
@@ -328,25 +376,28 @@ export function Artwork({
   model,
   progress = 1,
   inspect = false,
+  standalone = false,
 }: {
   model: Model;
   progress?: number;
   inspect?: boolean;
+  /** Rendered for a file, where page fonts and CSS variables are absent. */
+  standalone?: boolean;
 }) {
   const id = useId().replaceAll(":", "");
   const { width, height, start, end, x, lines, theme } = model;
   const time = start + (end - start) * progress;
+  const font = chartFont(theme, standalone);
   return (
     <svg
       aria-label={lines
         .map((l) => `${l.name} · ${number.format(l.value(end))} stars`)
         .join(", ")}
-      fontFamily={
-        theme.id === "8bit" ? "monospace" : "Geist, Arial, sans-serif"
-      }
+      // The attribute survives serialisation; the style resolves var().
+      fontFamily={chartFont(theme, true)}
       height={height}
       role="img"
-      style={{ fontVariantNumeric: "tabular-nums" }}
+      style={{ fontFamily: font, fontVariantNumeric: "tabular-nums" }}
       viewBox={`0 0 ${width} ${height}`}
       width={width}
       xmlns="http://www.w3.org/2000/svg"
