@@ -92,8 +92,19 @@ export const sizes = {
   "1:1": [1200, 1200],
   "9:16": [900, 1600],
 } as const;
-export function recordingType(supported: (value: string) => boolean) {
-  return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(
-    supported
-  );
+export type VideoFormat = "webm" | "mp4";
+export type ExportFormat = "svg" | "png" | VideoFormat;
+const codecs = {
+  webm: ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"],
+  mp4: [
+    "video/mp4;codecs=avc1.42E020",
+    "video/mp4;codecs=avc1",
+    "video/mp4;codecs=h264",
+  ],
+};
+export function recordingType(
+  supported: (value: string) => boolean,
+  format: VideoFormat = "webm"
+) {
+  return codecs[format].find(supported);
 }

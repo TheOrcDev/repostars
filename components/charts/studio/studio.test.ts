@@ -65,6 +65,29 @@ describe("plot", () => {
     expect(end - start).toBe(15 * 86_400_000);
     expect(series[1].value(start)).toBe(1300);
   });
+  it("spaces logarithmic ticks across a zoomed nonzero domain", () => {
+    const series = {
+      ...repos[0],
+      data: [
+        { date: "2025-01-01", stars: 1000 },
+        { date: "2025-02-01", stars: 1100 },
+        { date: "2025-03-01", stars: 11_000 },
+      ],
+    };
+    const m = buildModel(
+      [series],
+      themes.light,
+      parse("?span=30d&scale=log"),
+      800,
+      500
+    );
+    expect(m.y.domain()[0]).toBeGreaterThan(0);
+    expect(m.ticks).toHaveLength(6);
+    for (const [i, tick] of m.ticks.entries()) {
+      const target = m.box.bottom - ((m.box.bottom - m.box.top) * i) / 5;
+      expect(Math.abs(m.y(tick) - target)).toBeLessThan(1);
+    }
+  });
   it("keeps zero finite and avoids milestones for estimates", () => {
     const m = buildModel(
       [repos[0], { ...repos[1], estimated: true }],
@@ -89,6 +112,14 @@ describe("downloads", () => {
       expect(width * h).toBe(height * w);
       expect((width % 2) + (height % 2)).toBe(0);
     }
+  });
+  it("only offers MP4 with explicit H.264 support", () => {
+    expect(
+      recordingType((type) => type === "video/mp4", "mp4")
+    ).toBeUndefined();
+    expect(recordingType((type) => type.endsWith("avc1"), "mp4")).toBe(
+      "video/mp4;codecs=avc1"
+    );
   });
   it("prefers VP9 and handles missing WebM support", () => {
     expect(recordingType(() => true)).toBe("video/webm;codecs=vp9");

@@ -2,6 +2,7 @@
 
 import { forwardRef } from "react";
 import { Studio } from "@/components/charts/studio/studio";
+import { StarChart8Bit } from "@/components/star-chart-8bit";
 import type { LoadedRepo } from "@/hooks/use-repos";
 import type { ChartTheme } from "@/lib/themes";
 
@@ -12,7 +13,7 @@ interface ChartSectionProps {
 }
 
 export const ChartSection = forwardRef<HTMLDivElement, ChartSectionProps>(
-  function ChartSection({ repos, theme }, ref) {
+  function ChartSection({ repos, theme, themeId }, ref) {
     const repoData = repos.map((r) => ({
       data: r.history,
       estimated: r.estimated,
@@ -28,7 +29,11 @@ export const ChartSection = forwardRef<HTMLDivElement, ChartSectionProps>(
             estimated — current star total is exact.
           </p>
         )}
-        <Studio repos={repoData} theme={theme} />
+        {themeId === "8bit" ? (
+          <StarChart8Bit repos={repoData} theme={theme} />
+        ) : (
+          <Studio repos={repoData} theme={theme} />
+        )}
       </div>
     );
   }

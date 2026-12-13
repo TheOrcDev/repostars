@@ -3,13 +3,19 @@
 import dynamic from "next/dynamic";
 import { useQueryStates } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getChartEffect } from "@/lib/chart-effects";
 import type { ChartTheme } from "@/lib/themes";
+import {
+  ShaderEffectBoundary,
+  useChartEffectsEnabled,
+} from "../star-chart-effect";
 import type { RepoChartData } from "../star-history-data";
 import { Artwork } from "./artwork";
 import { buildModel, layout } from "./model";
 import { studioParams } from "./options";
 import { Panel } from "./panel";
 
+const StudioReveal = dynamic(() => import("./reveal"), { ssr: false });
 const Insights = dynamic(() =>
   import("@/components/star-companion-charts").then(
     (m) => m.StarCompanionCharts
@@ -56,6 +62,7 @@ export function Studio({
   repos: RepoChartData[];
   theme: ChartTheme;
 }) {
+  const effect = useChartEffectsEnabled() ? getChartEffect(theme.id) : null;
   const [options, setOptions] = useQueryStates(studioParams);
   const [width, resize] = useState(960);
   const [anchor, drag] = useState<number | null>(null);
@@ -82,7 +89,9 @@ export function Studio({
   const colors = lines.map((l) => l.color);
   const description = [
     label(time),
-    ...lines.map((l) => `${l.name} ${l.value(time)} stars`),
+    ...lines.map(
+      (l) => `${l.name} ${l.value(time).toLocaleString("en-US")} stars`
+    ),
   ].join(", ");
   function pointer(event: React.PointerEvent<HTMLDivElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -147,6 +156,16 @@ export function Studio({
           model={model}
           progress={inspecting ? hover : progress}
         />
+        {effect && (
+          <ShaderEffectBoundary key={theme.id}>
+            <StudioReveal
+              config={effect}
+              model={model}
+              playing={playback.playing}
+              progress={progress}
+            />
+          </ShaderEffectBoundary>
+        )}
         {anchor !== null && hover !== null && (
           <div
             className="pointer-events-none absolute border-x"

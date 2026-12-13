@@ -110,7 +110,7 @@ export function preloadChartEffects() {
  * Isolates chunk-load or shader errors so a failed optional effect never
  * trips `app/error.tsx` and replaces the live chart.
  */
-class ShaderEffectBoundary extends Component<
+export class ShaderEffectBoundary extends Component<
   { children: ReactNode },
   { failed: boolean }
 > {

@@ -339,7 +339,7 @@ export function Artwork({
   return (
     <svg
       aria-label={lines
-        .map((l) => `${l.name} · ${l.value(time)} stars`)
+        .map((l) => `${l.name} · ${number.format(l.value(end))} stars`)
         .join(", ")}
       fontFamily={
         theme.id === "8bit" ? "monospace" : "Geist, Arial, sans-serif"

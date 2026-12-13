@@ -104,16 +104,12 @@ export function buildModel(
   const y = (log ? scaleSymlog() : scaleLinear())
     .domain([floor, max])
     .range([bottom, top]);
-  const ticks =
-    log && floor === 0
-      ? [
-          0,
-          ...Array.from(
-            { length: Math.floor(Math.log10(max)) + 1 },
-            (_, i) => 10 ** i
-          ),
-        ]
-      : niceStarTicks(max - floor, 5).map((v) => floor + v);
+  // Sample the logarithmic axis in screen space, including zoomed domains.
+  const ticks = log
+    ? Array.from({ length: 6 }, (_, i) =>
+        Math.round(y.invert(bottom + ((top - bottom) * i) / 5))
+      )
+    : niceStarTicks(max - floor, 5).map((v) => floor + v);
   const limit = Math.max(2, Math.floor((right - left) / 86));
   const calendar = calendarTicks(new Date(start), new Date(end), limit);
   const unit = end - start < 3 * day ? day / 24 : day;

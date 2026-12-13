@@ -1,11 +1,18 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { exportFilename } from "@/lib/og/export-filename";
+
 import type { ChartTheme } from "@/lib/themes";
 import type { RepoChartData } from "../star-history-data";
 import { Artwork, growth } from "./artwork";
 import { buildModel, type Model } from "./model";
-import { type Options, recordingType, sizes } from "./options";
+import {
+  type ExportFormat,
+  type Options,
+  recordingType,
+  sizes,
+  type VideoFormat,
+} from "./options";
 
 function render(model: Model) {
   const host = document.createElement("div");
@@ -94,11 +101,15 @@ async function movie(
   ctx: CanvasRenderingContext2D,
   model: Model,
   svg: SVGSVGElement,
-  full: HTMLImageElement
+  full: HTMLImageElement,
+  format: VideoFormat
 ) {
-  const mimeType = recordingType((type) => MediaRecorder.isTypeSupported(type));
+  const mimeType = recordingType(
+    (type) => MediaRecorder.isTypeSupported(type),
+    format
+  );
   if (!mimeType) {
-    throw new Error("WebM unavailable");
+    throw new Error("Video format unavailable");
   }
   svg.querySelector("[data-traces]")?.remove();
   svg.querySelector("[data-markers]")?.remove();
@@ -114,7 +125,7 @@ async function movie(
     });
     const chunks: Blob[] = [];
     const duration = Number(model.options.duration) * 1000;
-    return await new Promise<Blob>((resolve, reject) => {
+    const blob = await new Promise<Blob>((resolve, reject) => {
       let frame = 0;
       function stop() {
         cancelAnimationFrame(frame);
@@ -134,7 +145,8 @@ async function movie(
         reject(new Error("Recording failed"));
         stop();
       };
-      recorder.onstop = () => resolve(new Blob(chunks, { type: "video/webm" }));
+      recorder.onstop = () =>
+        resolve(new Blob(chunks, { type: `video/${format}` }));
       recorder.start();
       document.addEventListener("visibilitychange", visibility);
       const start = performance.now();
@@ -155,6 +167,12 @@ async function movie(
       }
       draw();
     });
+    if (format === "mp4") {
+      return blob;
+    }
+    // MediaRecorder produces a live WebM stream without a Segment duration.
+    const { fixWebmDuration } = await import("@fix-webm-duration/fix");
+    return await fixWebmDuration(blob, duration, { logger: false });
   } finally {
     for (const track of stream.getTracks()) {
       track.stop();
@@ -162,7 +180,7 @@ async function movie(
   }
 }
 
-async function encode(model: Model, format: "svg" | "webm" | "png") {
+async function encode(model: Model, format: ExportFormat) {
   const svg = render(model);
   svg.setAttribute("width", String(sizes[model.options.ratio][0]));
   svg.setAttribute("height", String(sizes[model.options.ratio][1]));
@@ -180,8 +198,8 @@ async function encode(model: Model, format: "svg" | "webm" | "png") {
   }
   const full = await raster(blob);
   ctx.scale(width / model.width, height / model.height);
-  if (format === "webm") {
-    return movie(ctx, model, svg, full);
+  if (format === "webm" || format === "mp4") {
+    return movie(ctx, model, svg, full, format);
   }
   ctx.drawImage(full, 0, 0, model.width, model.height);
   return new Promise<Blob>((resolve, reject) =>
@@ -190,20 +208,16 @@ async function encode(model: Model, format: "svg" | "webm" | "png") {
     )
   );
 }
-export async function download(
+export async function exportChart(
   repos: RepoChartData[],
   theme: ChartTheme,
   options: Options,
-  format: "svg" | "webm" | "png"
+  format: ExportFormat
 ) {
   const [w, h] = sizes[options.ratio];
   const width = options.ratio === "16:9" ? 960 : 720;
   const model = buildModel(repos, theme, options, width, (width * h) / w);
   const blob = await encode(model, format);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${exportFilename(repos.map((r) => r.name)).slice(0, -4)}.${format}`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  const filename = `${exportFilename(repos.map((r) => r.name)).slice(0, -4)}.${format}`;
+  return new File([blob], filename, { type: blob.type.split(";")[0] });
 }

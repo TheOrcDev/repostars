@@ -5,11 +5,14 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { saveChartFile } from "@/lib/save-chart-file";
 import type { ChartTheme } from "@/lib/themes";
+import { isLightTheme, withAlpha } from "../star-chart-look";
 import type { RepoChartData } from "../star-history-data";
 import {
+  type ExportFormat,
   type Options,
   paletteColors,
   palettes,
@@ -224,27 +227,39 @@ function Customize({ options: o, set, repos, theme, colors }: Props) {
 }
 
 function Downloads({ options: o, set, repos, theme }: Props) {
+  const [ready, setReady] = useState<File | null>(null);
   const [busy, setBusy] = useState("");
-  const [video, setVideo] = useState(false);
-  useEffect(
-    () =>
-      setVideo(
-        Boolean(
-          globalThis.MediaRecorder &&
-            typeof HTMLCanvasElement.prototype.captureStream === "function" &&
-            recordingType((type) => MediaRecorder.isTypeSupported(type))
-        )
-      ),
-    []
-  );
+  const [formats, setFormats] = useState<ExportFormat[]>(["png", "svg"]);
+  useEffect(() => {
+    if (
+      !globalThis.MediaRecorder ||
+      typeof HTMLCanvasElement.prototype.captureStream !== "function"
+    ) {
+      return;
+    }
+    const available = (["mp4", "webm"] as const).filter((format) =>
+      recordingType((type) => MediaRecorder.isTypeSupported(type), format)
+    );
+    setFormats(["png", "svg", ...available]);
+  }, []);
   const message = busy
     ? "Preparing artwork…"
     : "Downloads use the selected time range. README embeds use the theme defaults.";
-  async function save(format: "png" | "svg" | "webm") {
+  async function save(format: ExportFormat) {
     setBusy(format);
+    setReady(null);
     try {
-      const { download } = await import("./download");
-      await download(repos, theme, o, format);
+      const { exportChart } = await import("./download");
+      const file = await exportChart(repos, theme, o, format);
+      // A long recording can outlive the click that authorized Web Share.
+      if (
+        navigator.userActivation?.isActive === false &&
+        navigator.canShare?.({ files: [file] })
+      ) {
+        setReady(file);
+      } else {
+        await saveChartFile(file);
+      }
     } catch {
       toast.error("Export failed. Try another format or browser.");
     } finally {
@@ -289,10 +304,9 @@ function Downloads({ options: o, set, repos, theme }: Props) {
         </select>
       </label>
       <div className="flex flex-wrap gap-1">
-        {(["png", "svg", "webm"] as const).map((format) => (
+        {formats.map((format) => (
           <button
             className={button}
-            disabled={format === "webm" && !video}
             key={format}
             onClick={() => save(format)}
             type="button"
@@ -302,13 +316,26 @@ function Downloads({ options: o, set, repos, theme }: Props) {
           </button>
         ))}
       </div>
-      {!video && (
+      {ready && (
+        <button
+          className={button}
+          onClick={async () => {
+            if (await saveChartFile(ready)) {
+              setReady(null);
+            }
+          }}
+          type="button"
+        >
+          Share or save {ready.name.split(".").at(-1)?.toUpperCase()}
+        </button>
+      )}
+      {formats.length === 2 && (
         <p className="text-muted-foreground text-xs">
-          WebM recording needs a compatible browser such as Chrome.
+          Video recording needs a compatible browser such as Chrome.
         </p>
       )}
       <p className="w-full text-muted-foreground text-xs" role="status">
-        {busy === "webm"
+        {busy === "webm" || busy === "mp4"
           ? "Recording… Keep this tab visible until the download starts."
           : message}
       </p>
@@ -325,12 +352,25 @@ export function Panel(
     description: string;
   }
 ) {
-  const { options, set, playing, toggle, progress, scrub, description } = props;
+  const { options, set, playing, toggle, progress, scrub, description, theme } =
+    props;
+
   const [panel, open] = useState("");
   return (
     <div
       className="border-t bg-background text-foreground"
       data-export-exclude=""
+      style={
+        {
+          "--background": theme.background,
+          "--foreground": theme.tooltipText,
+          "--muted": withAlpha(theme.tooltipText, 0.09),
+          "--muted-foreground": withAlpha(theme.tooltipText, 0.76),
+          "--border": withAlpha(theme.tooltipText, 0.2),
+          colorScheme: isLightTheme(theme) ? "light" : "dark",
+          accentColor: theme.tooltipText,
+        } as CSSProperties
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5">
         <div className="flex grow basis-full items-center gap-2 md:max-w-56 md:basis-auto">
