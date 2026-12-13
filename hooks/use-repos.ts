@@ -169,6 +169,11 @@ export function useRepos() {
             "Couldn’t load the linked repositories. Check their names or try again."
           );
         }
+        if (valid.length && valid.length < repoList.length) {
+          setError(
+            "Some linked repositories could not be refreshed. Check the names and try again."
+          );
+        }
         mergeRepos(valid);
       } finally {
         setLoading(false);
@@ -187,7 +192,7 @@ export function useRepos() {
         )
       ) {
         setError("Repo already added");
-        return;
+        return false;
       }
 
       setLoading(true);
@@ -199,7 +204,7 @@ export function useRepos() {
 
         if (!res.ok) {
           setError(data.error || "Failed to fetch repo");
-          return;
+          return false;
         }
 
         const loaded: LoadedRepo = {
@@ -215,15 +220,17 @@ export function useRepos() {
           )
         ) {
           setError("Repo already added");
-          return;
+          return false;
         }
         writeCachedRepo(loaded);
 
         const updated = [...repos, loaded];
         setRepos(updated);
         updateReposParam(updated);
+        return true;
       } catch {
-        setError("Failed to fetch star data");
+        setError("Failed to fetch star data. Try again.");
+        return false;
       } finally {
         setLoading(false);
       }

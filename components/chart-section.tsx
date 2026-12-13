@@ -22,7 +22,7 @@ export const ChartSection = forwardRef<HTMLDivElement, ChartSectionProps>(
     const hasEstimatedHistory = repos.some((repo) => repo.estimated);
 
     return (
-      <div className="mb-6" ref={ref}>
+      <div ref={ref}>
         {hasEstimatedHistory && (
           <p className="border-b bg-muted/40 px-4 py-2 text-muted-foreground text-xs">
             GitHub&apos;s star history was unavailable, so this curve is

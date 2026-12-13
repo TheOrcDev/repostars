@@ -1,19 +1,22 @@
 "use client";
 
+import { ChevronDown, Palette } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, Suspense, useEffect, useRef } from "react";
-
+import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { preloadChartEffects } from "@/components/charts/star-chart-effect";
 import { RepoChips } from "@/components/repo-chips";
 import { RepoSearch } from "@/components/repo-search";
 import { ThemePicker } from "@/components/theme-picker";
 import { useRepos } from "@/hooks/use-repos";
+import { ChartSkeleton } from "./chart-skeleton";
 import { Comparison } from "./comparison";
 import type { ExampleData } from "./example";
 import { Hero } from "./hero";
+import { Landscape } from "./landscape";
 
-const ChartSection = dynamic(() =>
-  import("./chart-section").then((m) => m.ChartSection)
+const ChartSection = dynamic(
+  () => import("./chart-section").then((m) => m.ChartSection),
+  { loading: ChartSkeleton }
 );
 const HeaderShareActions = dynamic(() =>
   import("./export-bar").then((m) => m.HeaderShareActions)
@@ -40,6 +43,7 @@ export function HomeContent({
     removeRepo,
   } = useRepos();
 
+  const [themesOpen, setThemesOpen] = useState(false);
   const chartRef = useRef<HTMLDivElement>(null);
   const hasRepos = repos.length > 0;
 
@@ -79,70 +83,91 @@ export function HomeContent({
     );
   }
 
+  const repoNames = repos.map((repo) => repo.info.fullName);
   return (
-    <>
+    <div className="landing workspace">
       {header}
       <main>
-        <section
-          className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14"
-          id="compare"
-        >
-          <h1 className="mb-10 text-center font-semibold text-3xl tracking-tight sm:text-4xl">
-            Compare GitHub star history
-          </h1>
-          <div>
-            <div className="mb-4 flex items-end justify-between gap-3">
-              <p className="text-muted-foreground text-sm">
-                Add a repo by owner/name or paste a GitHub URL.
-              </p>
-              <span className="shrink-0 rounded-full border px-2.5 py-1 font-medium text-muted-foreground text-xs tabular-nums">
-                {repos.length}/5
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-6">
-              {/* Search */}
-              <div>
+        <Landscape />
+        <section className="mx-auto max-w-[1104px]" id="compare">
+          <div className="workspace-heading">
+            <h1>
+              Star <em>history</em>
+            </h1>
+            <span
+              aria-live="polite"
+              className="text-sm text-white/85 tabular-nums"
+            >
+              {restoring ? "Loading…" : `${repos.length} / 5 repos`}
+            </span>
+            <div className="lookup">
+              {repos.length >= 5 ? (
+                <p
+                  className="text-shadow-md text-sm text-white min-[801px]:text-right"
+                  role="status"
+                >
+                  Remove a repository to compare another.
+                </p>
+              ) : (
                 <RepoSearch
                   loading={loading || restoring}
                   onAdd={addRepo}
                   repoCount={repos.length}
                 />
-                {error && (
-                  <p className="mt-2 text-destructive text-sm">{error}</p>
-                )}
-              </div>
-
-              {/* Control bar: chips + share actions */}
-              {hasRepos && (
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <RepoChips
-                      disabled={loading || restoring}
-                      onRemove={removeRepo}
-                      repos={repos.map((r) => ({
-                        name: r.info.fullName,
-                        stars: r.info.stars,
-                      }))}
-                      themeId={theme.id}
+              )}
+              {error && (
+                <p
+                  className="mt-2 break-words text-destructive text-sm"
+                  role="alert"
+                >
+                  {error}
+                </p>
+              )}
+            </div>
+          </div>
+          <RepoChips
+            disabled={loading || restoring}
+            onRemove={removeRepo}
+            repos={repoNames}
+            themeId={theme.id}
+          />
+          <div className="preview">
+            {hasRepos ? (
+              <>
+                {/* Chart studio mounts here, outside the export surface. */}
+                <div data-slot="chart-options">
+                  <button
+                    aria-expanded={themesOpen}
+                    aria-label={`Chart theme: ${theme.name}`}
+                    className="group flex items-center gap-2 rounded-xl border px-3 font-medium text-sm"
+                    onClick={() => setThemesOpen((open) => !open)}
+                    type="button"
+                  >
+                    <Palette aria-hidden size={17} />
+                    <span className="hidden sm:inline">Theme</span>
+                    <span className="text-muted-foreground">{theme.name}</span>
+                    <ChevronDown
+                      aria-hidden
+                      className="transition-transform group-aria-expanded:rotate-180"
+                      size={14}
                     />
-                  </div>
-                  <div className="w-full lg:w-auto lg:min-w-fit">
+                  </button>
+                  {themesOpen && (
+                    <ThemePicker
+                      className="col-span-full row-start-2"
+                      current={theme.id}
+                      onChange={setThemeId}
+                    />
+                  )}
+                  <div className="workspace-share">
                     <HeaderShareActions
                       chartRef={chartRef}
-                      repoNames={repos.map((r) => r.info.fullName)}
+                      repoNames={repoNames}
                       theme={theme}
                     />
                   </div>
                 </div>
-              )}
-
-              {hasRepos && (
-                <ThemePicker current={theme.id} onChange={setThemeId} />
-              )}
-
-              {hasRepos ? (
-                <div className="overflow-hidden rounded-xl border shadow-sm">
+                <div className="overflow-hidden rounded-2xl shadow-sm sm:rounded-[21px]">
                   <ChartSection
                     ref={chartRef}
                     repos={repos}
@@ -150,16 +175,14 @@ export function HomeContent({
                     themeId={theme.id}
                   />
                 </div>
-              ) : (
-                <p className="py-24 text-center" role="status">
-                  Fetching star history…
-                </p>
-              )}
-            </div>
+              </>
+            ) : (
+              <ChartSkeleton />
+            )}
           </div>
         </section>
       </main>
       {footer}
-    </>
+    </div>
   );
 }

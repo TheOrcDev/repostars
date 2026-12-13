@@ -6,7 +6,7 @@ const examples = ["react/react", "shadcn-ui/ui", "denoland/deno"];
 interface HeroProps {
   error: string;
   loading: boolean;
-  onAdd: (owner: string, repo: string) => void;
+  onAdd: (owner: string, repo: string) => Promise<boolean>;
 }
 
 export function Hero({ error, loading, onAdd }: HeroProps) {

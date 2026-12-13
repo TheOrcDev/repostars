@@ -1,11 +1,10 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Plus, Search } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod/v4";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 
@@ -48,7 +47,7 @@ function parseRepoInput(input: string): { owner: string; repo: string } | null {
 interface RepoSearchProps {
   landing?: boolean;
   loading: boolean;
-  onAdd: (owner: string, repo: string) => void;
+  onAdd: (owner: string, repo: string) => Promise<boolean>;
   repoCount: number;
 }
 
@@ -58,22 +57,23 @@ export function RepoSearch({
   repoCount,
   landing,
 }: RepoSearchProps) {
-  const Group = landing ? "div" : ButtonGroup;
   const form = useForm<RepoFormValues>({
     // zod v4 typing mismatch with @hookform/resolvers in current versions
     resolver: zodResolver(repoSchema as never) as never,
     defaultValues: { repo: "" },
   });
 
-  function onSubmit(data: RepoFormValues) {
+  async function onSubmit(data: RepoFormValues) {
     if (repoCount >= 5) {
       form.setError("repo", { message: "Maximum 5 repos for comparison" });
       return;
     }
     const parsed = parseRepoInput(data.repo);
     if (parsed) {
-      onAdd(parsed.owner, parsed.repo);
-      form.reset();
+      const added = await onAdd(parsed.owner, parsed.repo);
+      if (added) {
+        form.reset();
+      }
     }
   }
 
@@ -92,11 +92,11 @@ export function RepoSearch({
             </FieldLabel>
             {/* The focus ring wraps the whole group so the input and its
                 Add button read as one control. */}
-            <Group
+            <div
               className="w-full rounded-lg transition-[box-shadow,border-color] focus-within:ring-3 focus-within:ring-ring/50 has-[input[aria-invalid=true]]:ring-3 has-[input[aria-invalid=true]]:ring-destructive/20 dark:has-[input[aria-invalid=true]]:ring-destructive/40"
               data-slot="button-group"
             >
-              {landing && <Search aria-hidden size={21} />}
+              <Search aria-hidden size={landing ? 21 : 18} />
               <Input
                 {...field}
                 aria-errormessage="repo-error"
@@ -128,9 +128,14 @@ export function RepoSearch({
                     <ArrowRight aria-hidden />
                   </>
                 )}
-                {!(loading || landing) && "Add"}
+                {!(loading || landing) && (
+                  <>
+                    <Plus aria-hidden />
+                    Add
+                  </>
+                )}
               </Button>
-            </Group>
+            </div>
             {fieldState.invalid && (
               <FieldError errors={[fieldState.error]} id="repo-error" />
             )}
