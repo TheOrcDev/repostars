@@ -5,6 +5,7 @@ import {
   calendarTicks,
   formatAxisTick,
   formatTooltipDate,
+  getStarChartLook,
   niceStarTicks,
 } from "../star-chart-look";
 import { interpolateStarsAt, type RepoChartData } from "../star-history-data";
@@ -164,6 +165,9 @@ export function buildModel(
     width,
     height,
     lines,
+    // The theme's own character (label ink, grid, fill depth, glow, tags)
+    // stays underneath every studio style and palette.
+    look: getStarChartLook(theme),
     theme,
     options,
     start,

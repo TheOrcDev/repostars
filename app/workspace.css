@@ -87,7 +87,6 @@
     justify-self: end;
   }
 
-  [data-slot="chart-options"] > button,
   .workspace-share button {
     min-width: 40px;
     height: 40px;
@@ -122,12 +121,6 @@
     .workspace-share > div {
       gap: 4px;
     }
-
-    [data-slot="chart-options"] > button {
-      gap: 5px;
-      padding: 0 7px;
-      font-size: 13px;
-    }
   }
 
   @media (max-width: 479px) {
@@ -142,7 +135,7 @@
   }
 
   @media (max-width: 370px) {
-    [data-slot="chart-options"] > button svg:first-child {
+    [data-slot="chart-options"] > p svg {
       display: none;
     }
 

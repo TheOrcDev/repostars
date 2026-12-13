@@ -4,7 +4,7 @@ import { exportFilename } from "@/lib/og/export-filename";
 
 import type { ChartTheme } from "@/lib/themes";
 import type { RepoChartData } from "../star-history-data";
-import { Artwork, growth } from "./artwork";
+import { Artwork, chartFont, growth } from "./artwork";
 import { buildModel, type Model } from "./model";
 import {
   type ExportFormat,
@@ -18,7 +18,7 @@ function render(model: Model) {
   const host = document.createElement("div");
   const root = createRoot(host);
   try {
-    flushSync(() => root.render(<Artwork model={model} />));
+    flushSync(() => root.render(<Artwork model={model} standalone />));
     return host.querySelector("svg")?.cloneNode(true) as SVGSVGElement;
   } finally {
     root.unmount();
@@ -64,7 +64,7 @@ function animate(
   ctx.restore();
   // Redraw the live counters the base frame dropped, matching the legend's
   // SVG text (the SVG's Geist falls back to Arial inside an image too).
-  const face = theme.id === "8bit" ? "monospace" : "Arial, sans-serif";
+  const face = chartFont(theme, true);
   ctx.fillStyle = theme.tooltipText;
   ctx.textAlign = "right";
   ctx.globalAlpha = 0.76;
@@ -83,7 +83,7 @@ function animate(
       left,
       top + 31
     );
-    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = model.look.labelColor;
     ctx.font = `11px ${face}`;
     ctx.fillText(growth(model, i, time), left, top + 51);
     ctx.globalAlpha = 1;

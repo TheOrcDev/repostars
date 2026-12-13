@@ -1,9 +1,11 @@
 "use client";
 
-import { ChevronDown, Palette } from "lucide-react";
+import { Palette } from "lucide-react";
 import dynamic from "next/dynamic";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useQueryStates } from "nuqs";
+import { type ReactNode, useEffect, useRef } from "react";
 import { preloadChartEffects } from "@/components/charts/star-chart-effect";
+import { studioParams } from "@/components/charts/studio/options";
 import { RepoChips } from "@/components/repo-chips";
 import { RepoSearch } from "@/components/repo-search";
 import { ThemePicker } from "@/components/theme-picker";
@@ -43,7 +45,16 @@ export function HomeContent({
     removeRepo,
   } = useRepos();
 
-  const [themesOpen, setThemesOpen] = useState(false);
+  // A studio palette or per-repo colour replaces a theme's line colours.
+  // Picking a theme asks for that theme's look, so it clears both.
+  const [, setStudioColors] = useQueryStates({
+    colors: studioParams.colors,
+    palette: studioParams.palette,
+  });
+  const pickTheme = (id: string) => {
+    setThemeId(id);
+    setStudioColors({ colors: null, palette: null });
+  };
   const chartRef = useRef<HTMLDivElement>(null);
   const hasRepos = repos.length > 0;
 
@@ -132,31 +143,13 @@ export function HomeContent({
               <>
                 {/* Chart studio mounts here, outside the export surface. */}
                 <div data-slot="chart-options">
-                  <button
-                    aria-controls="chart-themes"
-                    aria-expanded={themesOpen}
-                    aria-label={`Chart theme: ${theme.name}`}
-                    className="group flex items-center gap-2 rounded-xl border px-3 font-medium text-sm"
-                    onClick={() => setThemesOpen((open) => !open)}
-                    type="button"
-                  >
+                  <p className="flex items-center gap-2 px-1 font-medium text-sm">
                     <Palette aria-hidden size={17} />
-                    <span className="hidden sm:inline">Theme</span>
+                    <span>Theme</span>
                     <span className="text-muted-foreground">{theme.name}</span>
-                    <ChevronDown
-                      aria-hidden
-                      className="transition-transform group-aria-expanded:rotate-180"
-                      size={14}
-                    />
-                  </button>
-                  <div
-                    className="col-span-full row-start-2"
-                    hidden={!themesOpen}
-                    id="chart-themes"
-                  >
-                    {themesOpen && (
-                      <ThemePicker current={theme.id} onChange={setThemeId} />
-                    )}
+                  </p>
+                  <div className="col-span-full row-start-2">
+                    <ThemePicker current={theme.id} onChange={pickTheme} />
                   </div>
                   <div className="workspace-share">
                     <HeaderShareActions
