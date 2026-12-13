@@ -6,7 +6,6 @@ import {
   LinkSimple,
   XLogo,
 } from "@phosphor-icons/react";
-import { toPng } from "html-to-image";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/tooltip";
 import { exportFilename } from "@/lib/og/export-filename";
 import { readmeEmbedCode } from "@/lib/readme-embed";
+import { saveChartFile } from "@/lib/save-chart-file";
 import type { ChartTheme } from "@/lib/themes";
 
 interface HeaderShareActionsProps {
@@ -37,6 +37,41 @@ function nextPaint() {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => resolve());
     });
+  });
+}
+
+/** The chart counts as re-laid-out after this long without DOM changes. */
+const RESIZE_QUIET_MS = 150;
+/** Longest wait for a widened chart to settle before snapshotting anyway. */
+const RESIZE_TIMEOUT_MS = 1500;
+
+/**
+ * Charts re-measure their parent through a debounced observer and then
+ * re-render (the SVG box grows at once, its plot only later), so a couple of
+ * frames is not enough. Wait until the chart's DOM has stopped changing.
+ */
+function waitForChartLayout(node: HTMLElement) {
+  return new Promise<void>((resolve) => {
+    let quiet = 0;
+    let cap = 0;
+    const finish = () => {
+      observer.disconnect();
+      clearTimeout(quiet);
+      clearTimeout(cap);
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      clearTimeout(quiet);
+      quiet = window.setTimeout(finish, RESIZE_QUIET_MS);
+    });
+    observer.observe(node, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    quiet = window.setTimeout(finish, RESIZE_QUIET_MS);
+    cap = window.setTimeout(finish, RESIZE_TIMEOUT_MS);
   });
 }
 
@@ -99,6 +134,7 @@ async function withDesktopChartLayout<T>(
     element.style.width = `${DESKTOP_EXPORT_WIDTH}px`;
   }
   await nextPaint();
+  await waitForChartLayout(node);
 
   try {
     return await run();
@@ -116,36 +152,6 @@ async function dataUrlToBlob(dataUrl: string) {
   return response.blob();
 }
 
-/**
- * Hand a rendered PNG to the user. Phones get the share sheet (with "Save
- * Image") when the browser can share files; everything else gets a download.
- * Returns false when the user dismissed the share sheet.
- */
-async function saveImage(blob: Blob, filename: string): Promise<boolean> {
-  const file = new File([blob], filename, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return true;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        return false;
-      }
-      // Fall through to a plain download if sharing is refused.
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = url;
-    link.click();
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  return true;
-}
-
 function useShareActions({
   chartRef,
   repoNames,
@@ -160,6 +166,7 @@ function useShareActions({
     }
     setExporting(true);
     try {
+      const { toPng } = await import("html-to-image");
       const saved = await withDesktopChartLayout(chart, async () => {
         const restoreLabels = relaxLabelClipping(chart);
         try {
@@ -176,9 +183,12 @@ function useShareActions({
             pixelRatio: 2,
             skipFonts: true,
           });
-          return saveImage(
-            await dataUrlToBlob(dataUrl),
-            exportFilename(repoNames)
+          return saveChartFile(
+            new File(
+              [await dataUrlToBlob(dataUrl)],
+              exportFilename(repoNames),
+              { type: "image/png" }
+            )
           );
         } finally {
           restoreLabels();
@@ -237,7 +247,7 @@ interface ShareActionsProps {
   exporting: boolean;
   onCopyEmbed: () => void;
   onCopyLink: () => void;
-  onExportPng: () => void;
+  onExportPng?: () => void;
   onShareOnX: () => void;
 }
 
@@ -295,8 +305,9 @@ function ShareActions({
   return (
     <div className="flex shrink-0 items-center gap-2">
       <TooltipProvider>
-        {shareActions.map(
-          ({ busy, icon: Icon, key, label, onClick, srLabel }) => (
+        {shareActions
+          .filter((action) => action.onClick)
+          .map(({ busy, icon: Icon, key, label, onClick, srLabel }) => (
             <Tooltip key={key}>
               <TooltipTrigger asChild>
                 <Button
@@ -325,8 +336,7 @@ function ShareActions({
                 {label}
               </TooltipContent>
             </Tooltip>
-          )
-        )}
+          ))}
       </TooltipProvider>
     </div>
   );
@@ -345,7 +355,7 @@ export function HeaderShareActions({
       exporting={exporting}
       onCopyEmbed={copyEmbed}
       onCopyLink={copyLink}
-      onExportPng={exportPng}
+      onExportPng={theme.id === "8bit" ? exportPng : undefined}
       onShareOnX={shareOnX}
     />
   );
