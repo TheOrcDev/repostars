@@ -1,4 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  calendarTicks,
+  formatAxisTick,
+  formatCompactStars,
+  getStarChartLook,
+  niceStarTicks,
+  withAlpha,
+} from "@/components/charts/star-chart-look";
 import type { StarDataPoint } from "@/lib/github";
 import { getRepoData } from "@/lib/repo-cache";
 import { texturizeEstimatedHistory } from "@/lib/star-history-texture";
@@ -7,6 +15,9 @@ import { defaultTheme, themes } from "@/lib/themes";
 const EMBED_SERIES_POINTS = 240;
 const EMBED_WINDOW_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Headroom above the line, matching the live chart's y-domain. */
+const Y_HEADROOM = 1.1;
+const FONT = "Geist, Inter, Segoe UI, Arial";
 
 /**
  * The most recent `days` of history. Histories may be daily, weekly, or a
@@ -80,13 +91,17 @@ function esc(text: string) {
     .replace(/'/g, "&#39;");
 }
 
-function buildSparkline(values: number[], width: number, height: number) {
+function buildSparkline(
+  values: number[],
+  width: number,
+  height: number,
+  top: number
+) {
   if (values.length < 2) {
     return { area: "", first: "", last: "", line: "" };
   }
   const min = 0;
-  const max = Math.max(...values);
-  const range = Math.max(1, max - min);
+  const range = Math.max(1, top - min);
 
   const points = values.map((v, i) => {
     const x = (i / (values.length - 1)) * width;
@@ -98,6 +113,67 @@ function buildSparkline(values: number[], width: number, height: number) {
   const area = `${line} ${width},${height} 0,${height}`;
 
   return { area, first: points[0] ?? "", last: points.at(-1) ?? "", line };
+}
+
+type Look = ReturnType<typeof getStarChartLook>;
+
+function yAxisSvg(
+  dataMax: number,
+  scaleY: (value: number) => number,
+  plotW: number,
+  look: Look
+) {
+  return niceStarTicks(dataMax)
+    .map((tick) => {
+      const y = scaleY(tick).toFixed(1);
+      const grid =
+        tick > 0
+          ? `<line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="${look.gridColor}"/>`
+          : "";
+      return `${grid}<text x="-10" y="${(scaleY(tick) + 3.5).toFixed(1)}" text-anchor="end" fill="${look.labelColor}" font-family="${FONT}" font-size="10">${formatCompactStars(tick)}</text>`;
+    })
+    .join("\n    ");
+}
+
+/** Calendar-aligned date labels (e.g. "Sep 14") under the plot. */
+function xAxisSvg(
+  series: StarDataPoint[],
+  plotW: number,
+  plotH: number,
+  look: Look
+) {
+  const startMs = new Date(series[0]?.date ?? 0).getTime();
+  const endMs = new Date(series.at(-1)?.date ?? 0).getTime();
+  if (!(endMs > startMs)) {
+    return "";
+  }
+  const { grain, ticks } = calendarTicks(new Date(startMs), new Date(endMs), 6);
+  return ticks
+    .map((date, index) => {
+      const x = ((date.getTime() - startMs) / (endMs - startMs)) * plotW;
+      return `<text x="${x.toFixed(1)}" y="${plotH + 20}" text-anchor="middle" fill="${look.labelColor}" font-family="${FONT}" font-size="10">${esc(formatAxisTick(date, grain, index === 0))}</text>`;
+    })
+    .join("\n    ");
+}
+
+/** Latest point: haloed dot plus a value tag, like the live chart. */
+function endMarkerSvg(
+  last: string,
+  stars: number,
+  color: string,
+  theme: { background: string },
+  look: Look
+) {
+  const [x, y] = last.split(",").map(Number);
+  const label = formatCompactStars(stars);
+  const width = label.length * 7 + 14;
+  const fill = look.outlineTags ? theme.background : color;
+  const stroke = look.outlineTags ? color : "none";
+  const text = look.outlineTags ? color : look.tagText;
+  return `<circle cx="${x}" cy="${y}" r="9" fill="${color}" opacity="0.22"/>
+    <circle cx="${x}" cy="${y}" r="4.5" fill="${color}" stroke="${theme.background}" stroke-width="2"/>
+    <rect x="${x + 12}" y="${y - 10}" width="${width}" height="20" rx="6" fill="${fill}" stroke="${stroke}"/>
+    <text x="${x + 12 + width / 2}" y="${y + 4}" text-anchor="middle" fill="${text}" font-family="${FONT}" font-size="11" font-weight="700">${label}</text>`;
 }
 
 export async function GET(req: NextRequest) {
@@ -122,60 +198,72 @@ export async function GET(req: NextRequest) {
 
     const plotX = 44;
     const plotY = 98;
-    const plotW = 636;
+    const plotW = 590;
     const plotH = 260;
 
-    const { line, area, first, last } = buildSparkline(values, plotW, plotH);
+    const dataMax = Math.max(1, ...values);
+    const yTop = dataMax * Y_HEADROOM;
+    const { line, area, first, last } = buildSparkline(
+      values,
+      plotW,
+      plotH,
+      yTop
+    );
+    const look = getStarChartLook(theme);
+    const color = theme.lineColors[0];
+    const scaleY = (value: number) => plotH - (value / yTop) * plotH;
 
-    const yMax = Math.max(1, ...values, info.stars);
-    const yMid = Math.round(yMax / 2);
-
-    const startDate = series[0]?.date ?? "";
-    const midDate = series[Math.floor(series.length / 2)]?.date ?? "";
-    const endDate = series.at(-1)?.date ?? "";
+    const yTicks = yAxisSvg(dataMax, scaleY, plotW, look);
+    const xTicks = xAxisSvg(series, plotW, plotH, look);
+    const endMarker = endMarkerSvg(last, info.stars, color, theme, look);
+    const glow =
+      look.glowOpacity > 0 && line
+        ? `<polyline points="${line}" fill="none" filter="url(#glow)" opacity="${look.glowOpacity}" stroke="${color}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`
+        : "";
+    const surface =
+      look.surfaceGlow > 0
+        ? `<rect x="0" y="0" width="700" height="420" fill="url(#surface)" rx="14"/>`
+        : "";
 
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="700" height="420" viewBox="0 0 700 420" role="img" aria-label="RepoStars embed for ${esc(info.fullName)}${estimated ? " (estimated history)" : ""}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="${theme.lineColors[0]}" stop-opacity="0.36"/>
-      <stop offset="100%" stop-color="${theme.lineColors[0]}" stop-opacity="0"/>
+      <stop offset="0%" stop-color="${color}" stop-opacity="${look.fillTop.toFixed(2)}"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
     </linearGradient>
-    <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="${theme.lineColors[0]}" flood-opacity="0.34"/>
+    <radialGradient id="surface" cx="0.88" cy="-0.1" r="0.8">
+      <stop offset="0%" stop-color="${color}" stop-opacity="${look.surfaceGlow}"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-30" y="-30" width="${plotW + 60}" height="${plotH + 31}">
+      <feGaussianBlur stdDeviation="${look.glowBlur}"/>
     </filter>
   </defs>
 
   <rect x="0" y="0" width="700" height="420" fill="${theme.background}" rx="14"/>
-  <rect x="1" y="1" width="698" height="418" fill="none" stroke="${theme.gridColor}" rx="13"/>
+  ${surface}
+  <rect x="0.5" y="0.5" width="699" height="419" fill="none" stroke="${withAlpha(theme.textColor, 0.16)}" rx="13.5"/>
 
-  <text x="22" y="36" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="17" font-weight="600">${esc(info.fullName)}</text>
+  <text x="22" y="36" fill="${theme.tooltipText}" font-family="${FONT}" font-size="17" font-weight="600">${esc(info.fullName)}</text>
 
-  <text x="678" y="37" text-anchor="end" fill="${theme.lineColors[0]}" font-family="Geist, Inter, Segoe UI, Arial" font-size="20" font-weight="700">★ ${formatStars(info.stars)}</text>
+  <text x="678" y="37" text-anchor="end" fill="${color}" font-family="${FONT}" font-size="20" font-weight="700">★ ${formatStars(info.stars)}</text>
 
-  ${estimated ? `<text x="22" y="64" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="12" opacity="0.82">Estimated history · current total exact</text>` : ""}
+  ${estimated ? `<text x="22" y="64" fill="${theme.textColor}" font-family="${FONT}" font-size="12" opacity="0.82">Estimated history · current total exact</text>` : ""}
 
   <g transform="translate(${plotX},${plotY})">
-    <line x1="0" y1="0" x2="0" y2="${plotH}" stroke="${theme.gridColor}" opacity="0.72"/>
-    <line x1="0" y1="${plotH}" x2="${plotW}" y2="${plotH}" stroke="${theme.gridColor}" opacity="0.72"/>
-    <line x1="0" y1="${Math.round(plotH / 2)}" x2="${plotW}" y2="${Math.round(plotH / 2)}" stroke="${theme.gridColor}" stroke-dasharray="4 4" opacity="0.72"/>
-    <line x1="0" y1="0" x2="${plotW}" y2="0" stroke="${theme.gridColor}" stroke-dasharray="4 4" opacity="0.72"/>
-
-    <text x="-10" y="4" text-anchor="end" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.95">${formatStars(yMax)}</text>
-    <text x="-10" y="${Math.round(plotH / 2) + 4}" text-anchor="end" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.95">${formatStars(yMid)}</text>
-    <text x="-10" y="${plotH + 4}" text-anchor="end" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.95">0</text>
+    ${yTicks}
+    <line x1="0" y1="${plotH + 0.5}" x2="${plotW}" y2="${plotH + 0.5}" stroke="${look.baselineColor}"/>
 
     ${line ? `<polygon points="${area}" fill="url(#g)"/>` : ""}
-    ${line ? `<polyline points="${line}" fill="none" filter="url(#soft-glow)" stroke="${theme.lineColors[0]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
-    ${first ? `<circle cx="${first.split(",")[0]}" cy="${first.split(",")[1]}" r="4" fill="${theme.background}" stroke="${theme.lineColors[0]}" stroke-width="2"/>` : ""}
-    ${last ? `<circle cx="${last.split(",")[0]}" cy="${last.split(",")[1]}" r="5" fill="${theme.lineColors[0]}" stroke="${theme.background}" stroke-width="2"/>` : ""}
+    ${glow}
+    ${line ? `<polyline points="${line}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+    ${first ? endMarker : ""}
 
-    <text x="0" y="${plotH + 20}" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.82">${esc(startDate)}</text>
-    <text x="${Math.round(plotW / 2)}" y="${plotH + 20}" text-anchor="middle" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.82">${esc(midDate)}</text>
-    <text x="${plotW}" y="${plotH + 20}" text-anchor="end" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="10" opacity="0.82">${esc(endDate)}</text>
+    ${xTicks}
   </g>
 
-  <text x="676" y="402" text-anchor="end" fill="${theme.textColor}" font-family="Geist, Inter, Segoe UI, Arial" font-size="12" opacity="0.82">Powered by repostars.dev</text>
+  <text x="676" y="402" text-anchor="end" fill="${look.labelColor}" font-family="${FONT}" font-size="12">Powered by repostars.dev</text>
 </svg>`;
 
     return new NextResponse(svg, {
