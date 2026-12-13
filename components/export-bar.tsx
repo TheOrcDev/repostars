@@ -163,19 +163,22 @@ function useShareActions({
       const saved = await withDesktopChartLayout(chart, async () => {
         const restoreLabels = relaxLabelClipping(chart);
         try {
-          const dataUrl = await toPng(chart, {
-            backgroundColor: theme.background,
-            // Optional insights and their toggle never belong in the image,
-            // nor does the live shader effect's WebGL canvas.
-            filter: (node) =>
-              !(
-                node instanceof HTMLElement &&
-                ("exportExclude" in node.dataset ||
-                  node.dataset.slot === "chart-shader-reveal")
-              ),
-            pixelRatio: 2,
-            skipFonts: true,
-          });
+          const dataUrl = await toPng(
+            chart.querySelector<HTMLElement>("[data-studio-artwork]") ?? chart,
+            {
+              backgroundColor: theme.background,
+              // Optional insights and their toggle never belong in the image,
+              // nor does the live shader effect's WebGL canvas.
+              filter: (node) =>
+                !(
+                  node instanceof HTMLElement &&
+                  ("exportExclude" in node.dataset ||
+                    node.dataset.slot === "chart-shader-reveal")
+                ),
+              pixelRatio: 2,
+              skipFonts: true,
+            }
+          );
           return saveImage(
             await dataUrlToBlob(dataUrl),
             exportFilename(repoNames)
