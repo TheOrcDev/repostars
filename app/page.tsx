@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { SearchParams } from "nuqs/server";
+import { Suspense } from "react";
+import { Example } from "@/components/example";
 import { Footer } from "@/components/footer";
-import { Hero } from "@/components/hero";
 import { HomeContent } from "@/components/home-content";
 import { parseOgRepoNames } from "@/lib/og/load-og-repos";
 import { searchParamsCache } from "@/lib/search-params";
@@ -64,21 +65,38 @@ export async function generateMetadata({
   };
 }
 
-export default async function Home({ searchParams }: PageProps) {
-  const { repos: reposParam, theme } =
-    await searchParamsCache.parse(searchParams);
+async function Workspace({ searchParams }: PageProps) {
+  // A full navigation (e.g. the home link) resets client state. Shallow
+  // nuqs edits inside the workspace keep the current chart mounted.
+  const { repos } = await searchParamsCache.parse(searchParams);
+  return (
+    <HomeContent key={repos}>
+      <Suspense
+        fallback={
+          <div className="preview preview-loading" role="status">
+            Loading comparison…
+          </div>
+        }
+      >
+        <Example />
+      </Suspense>
+    </HomeContent>
+  );
+}
 
-  const hasRepos = !!reposParam && reposParam.length > 0;
-
+export default function Home(props: PageProps) {
   return (
     <>
       <main>
-        <Hero compact={hasRepos} />
-        <HomeContent
-          initialRepos={[]}
-          initialReposParam={reposParam}
-          initialTheme={theme}
-        />
+        <Suspense
+          fallback={
+            <p className="min-h-[70vh] py-24 text-center" role="status">
+              Loading RepoStars…
+            </p>
+          }
+        >
+          <Workspace {...props} />
+        </Suspense>
       </main>
       <Footer />
     </>

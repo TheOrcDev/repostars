@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { GitHubStarsButton } from "@/components/github-stars-button";
 import { Logo } from "@/components/logo";
@@ -6,16 +5,18 @@ import { ModeToggle } from "./mode-toggle";
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link className="flex items-center gap-2.5" href="/">
-          <Logo className="size-7 text-foreground" />
-          <span className="font-heading font-semibold text-base tracking-tight">
-            RepoStars
-          </span>
-        </Link>
+    <header className="masthead relative z-10">
+      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <a
+          aria-label="RepoStars home"
+          className="flex items-center gap-2.5"
+          href="/"
+        >
+          <Logo className="size-8 text-violet-600 dark:text-violet-400" />
+          <span className="font-bold text-xl tracking-tight">RepoStars</span>
+        </a>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-3">
           <Suspense
             fallback={
               <span

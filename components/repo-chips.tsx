@@ -9,6 +9,7 @@ interface RepoChip {
 }
 
 interface RepoChipsProps {
+  disabled: boolean;
   onRemove: (name: string) => void;
   repos: RepoChip[];
   themeId: string;
@@ -21,7 +22,12 @@ function formatStars(n: number) {
   return n.toString();
 }
 
-export function RepoChips({ repos, themeId, onRemove }: RepoChipsProps) {
+export function RepoChips({
+  disabled,
+  repos,
+  themeId,
+  onRemove,
+}: RepoChipsProps) {
   const theme = themes[themeId];
 
   if (repos.length === 0) {
@@ -50,6 +56,7 @@ export function RepoChips({ repos, themeId, onRemove }: RepoChipsProps) {
           <button
             aria-label={`Remove ${repo.name}`}
             className="ml-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={disabled}
             onClick={() => onRemove(repo.name)}
             type="button"
           >

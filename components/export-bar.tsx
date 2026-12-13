@@ -17,6 +17,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { exportFilename } from "@/lib/og/export-filename";
+import { readmeEmbedCode } from "@/lib/readme-embed";
 import type { ChartTheme } from "@/lib/themes";
 
 interface HeaderShareActionsProps {
@@ -113,17 +114,6 @@ async function withDesktopChartLayout<T>(
 async function dataUrlToBlob(dataUrl: string) {
   const response = await fetch(dataUrl);
   return response.blob();
-}
-
-/** Markdown snippet that embeds the first repo's chart in a README. */
-function readmeEmbedCode(repoNames: string[], themeId: string) {
-  const repo = repoNames[0];
-  if (!repo) {
-    return "";
-  }
-  const img = `https://repostars.dev/api/embed?repo=${encodeURIComponent(repo)}&theme=${encodeURIComponent(themeId)}`;
-  const link = `https://repostars.dev/?repos=${encodeURIComponent(repo)}&theme=${encodeURIComponent(themeId)}`;
-  return `[![RepoStars](${img})](${link})`;
 }
 
 /**

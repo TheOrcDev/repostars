@@ -11,12 +11,6 @@ export interface LoadedRepo {
   info: RepoInfo;
 }
 
-interface UseReposOptions {
-  initialRepos?: LoadedRepo[];
-  initialReposParam?: string;
-  initialTheme?: string;
-}
-
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // Bumped when the server-side history shape changes so stale curves cached in
 // localStorage are replaced. v9: repos in their first week use an hourly path.
@@ -63,29 +57,25 @@ function writeCachedRepo(repo: LoadedRepo) {
   }
 }
 
-export function useRepos({
-  initialRepos = [],
-  initialTheme,
-  initialReposParam = "",
-}: UseReposOptions = {}) {
+export function useRepos() {
   const [{ theme: themeId, repos: reposParam }, setParams] = useQueryStates(
     {
       theme: parseAsString
-        .withDefault(initialTheme || defaultTheme)
+        .withDefault(defaultTheme)
         .withOptions({ history: "replace" }),
-      repos: parseAsString
-        .withDefault(initialReposParam)
-        .withOptions({ history: "replace" }),
+      repos: parseAsString.withDefault("").withOptions({ history: "replace" }),
     },
     { history: "replace" }
   );
 
-  const [repos, setRepos] = useState<LoadedRepo[]>(initialRepos);
+  const [repos, setRepos] = useState<LoadedRepo[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [loadedFromUrl, setLoadedFromUrl] = useState(false);
 
-  const theme = themes[themeId] || themes[defaultTheme];
+  const theme = Object.hasOwn(themes, themeId)
+    ? themes[themeId]
+    : themes[defaultTheme];
 
   const updateReposParam = useCallback(
     (loadedRepos: LoadedRepo[]) => {
@@ -160,7 +150,13 @@ export function useRepos({
             }
           })
         );
-        mergeRepos(fetched.filter((r): r is LoadedRepo => Boolean(r)));
+        const valid = fetched.filter((r): r is LoadedRepo => Boolean(r));
+        if (!(valid.length || cached.length)) {
+          setError(
+            "Couldn’t load the linked repositories. Check their names or try again."
+          );
+        }
+        mergeRepos(valid);
       } finally {
         setLoading(false);
         setLoadedFromUrl(true);
@@ -198,6 +194,16 @@ export function useRepos({
           info: data.info,
           history: data.history,
         };
+        if (
+          repos.some(
+            (r) =>
+              r.info.fullName.toLowerCase() ===
+              loaded.info.fullName.toLowerCase()
+          )
+        ) {
+          setError("Repo already added");
+          return;
+        }
         writeCachedRepo(loaded);
 
         const updated = [...repos, loaded];
@@ -214,6 +220,7 @@ export function useRepos({
 
   const removeRepo = useCallback(
     (name: string) => {
+      setError("");
       const updated = repos.filter((r) => r.info.fullName !== name);
       setRepos(updated);
       updateReposParam(updated);
@@ -222,6 +229,7 @@ export function useRepos({
   );
 
   return {
+    restoring: Boolean(reposParam) && !loadedFromUrl,
     repos,
     loading,
     error,

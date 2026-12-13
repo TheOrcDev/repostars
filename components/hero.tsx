@@ -1,26 +1,47 @@
+import { Landscape } from "./landscape";
+import { RepoSearch } from "./repo-search";
+
+const examples = ["react/react", "shadcn-ui/ui", "denoland/deno"];
+
 interface HeroProps {
-  compact?: boolean;
+  error: string;
+  loading: boolean;
+  onAdd: (owner: string, repo: string) => void;
 }
 
-export function Hero({ compact }: HeroProps) {
-  if (compact) {
-    return (
-      <section className="mx-auto max-w-5xl px-4 pt-10 pb-2 sm:px-6 sm:pt-14">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <h1 className="text-balance font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
-            Compare GitHub star history
-          </h1>
-        </div>
-      </section>
-    );
-  }
-
+export function Hero({ error, loading, onAdd }: HeroProps) {
   return (
-    <section className="mx-auto max-w-5xl px-4 pt-14 pb-6 sm:px-6 sm:pt-20 sm:pb-8">
-      <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
-        <h1 className="text-balance font-heading font-semibold text-4xl tracking-tight sm:text-5xl md:text-6xl md:leading-[1.05]">
-          GitHub star history, beautifully charted
-        </h1>
+    <section className="summit" id="compare">
+      <Landscape />
+      <h1>
+        GitHub star <em>history</em>
+      </h1>
+      <p className="intro">
+        Track growth and compare up to five GitHub repositories.
+      </p>
+      <div className="lookup">
+        <RepoSearch landing loading={loading} onAdd={onAdd} repoCount={0} />
+        {error && (
+          <p className="mt-2 text-sm" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="suggestions">
+        <span>Try</span>
+        {examples.map((name) => {
+          const [owner, repo] = name.split("/");
+          return (
+            <button
+              disabled={loading}
+              key={name}
+              onClick={() => onAdd(owner, repo)}
+              type="button"
+            >
+              {name}
+            </button>
+          );
+        })}
       </div>
     </section>
   );

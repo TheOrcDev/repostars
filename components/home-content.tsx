@@ -1,36 +1,33 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ChartSection } from "@/components/chart-section";
+import dynamic from "next/dynamic";
+import { type ReactNode, useEffect, useRef } from "react";
+
 import { preloadChartEffects } from "@/components/charts/star-chart-effect";
-import { EmptyState } from "@/components/empty-state";
-import { HeaderShareActions } from "@/components/export-bar";
 import { RepoChips } from "@/components/repo-chips";
 import { RepoSearch } from "@/components/repo-search";
 import { ThemePicker } from "@/components/theme-picker";
-import { type LoadedRepo, useRepos } from "@/hooks/use-repos";
+import { useRepos } from "@/hooks/use-repos";
+import { Hero } from "./hero";
 
-interface HomeContentProps {
-  initialRepos?: LoadedRepo[];
-  initialReposParam?: string;
-  initialTheme?: string;
-}
+const ChartSection = dynamic(() =>
+  import("./chart-section").then((m) => m.ChartSection)
+);
+const HeaderShareActions = dynamic(() =>
+  import("./export-bar").then((m) => m.HeaderShareActions)
+);
 
-export function HomeContent({
-  initialRepos = [],
-  initialTheme,
-  initialReposParam = "",
-}: HomeContentProps) {
+export function HomeContent({ children }: { children: ReactNode }) {
   const {
+    restoring,
     repos,
     loading,
     error,
-    themeId,
     theme,
     setThemeId,
     addRepo,
     removeRepo,
-  } = useRepos({ initialRepos, initialTheme, initialReposParam });
+  } = useRepos();
 
   const chartRef = useRef<HTMLDivElement>(null);
   const hasRepos = repos.length > 0;
@@ -38,14 +35,28 @@ export function HomeContent({
   // Fetch the shader effect chunk while the page settles, so it is ready for
   // the chart's first reveal (only on devices that will run it).
   useEffect(() => {
-    preloadChartEffects();
-  }, []);
+    if (hasRepos || restoring || loading) {
+      preloadChartEffects();
+    }
+  }, [hasRepos, restoring, loading]);
+
+  if (!(hasRepos || restoring)) {
+    return (
+      <div className="landing">
+        <Hero error={error} loading={loading} onAdd={addRepo} />
+        {children}
+      </div>
+    );
+  }
 
   return (
     <section
       className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14"
       id="compare"
     >
+      <h1 className="mb-10 text-center font-heading font-semibold text-3xl tracking-tight sm:text-4xl">
+        Compare GitHub star history
+      </h1>
       <div>
         <div className="mb-4 flex items-end justify-between gap-3">
           <p className="text-muted-foreground text-sm">
@@ -60,7 +71,7 @@ export function HomeContent({
           {/* Search */}
           <div>
             <RepoSearch
-              loading={loading}
+              loading={loading || restoring}
               onAdd={addRepo}
               repoCount={repos.length}
             />
@@ -72,12 +83,13 @@ export function HomeContent({
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
               <div className="min-w-0 flex-1">
                 <RepoChips
+                  disabled={loading || restoring}
                   onRemove={removeRepo}
                   repos={repos.map((r) => ({
                     name: r.info.fullName,
                     stars: r.info.stars,
                   }))}
-                  themeId={themeId}
+                  themeId={theme.id}
                 />
               </div>
               <div className="w-full lg:w-auto lg:min-w-fit">
@@ -90,20 +102,21 @@ export function HomeContent({
             </div>
           )}
 
-          {hasRepos && <ThemePicker current={themeId} onChange={setThemeId} />}
+          {hasRepos && <ThemePicker current={theme.id} onChange={setThemeId} />}
 
-          {/* Chart or empty state */}
           {hasRepos ? (
             <div className="overflow-hidden rounded-xl border shadow-sm">
               <ChartSection
                 ref={chartRef}
                 repos={repos}
                 theme={theme}
-                themeId={themeId}
+                themeId={theme.id}
               />
             </div>
           ) : (
-            <EmptyState loading={loading} onAdd={addRepo} />
+            <p className="py-24 text-center" role="status">
+              Fetching star history…
+            </p>
           )}
         </div>
       </div>
