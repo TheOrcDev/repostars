@@ -110,6 +110,53 @@ export function getStarChartLook(theme: ChartTheme): StarChartLook {
   };
 }
 
+/** Plot margins of the landing preview chart (live and server-drawn). */
+export const PREVIEW_MARGIN = { top: 18, right: 60, bottom: 34, left: 42 };
+
+/** Line width: one repo gets a slightly bolder stroke. */
+export function starStrokeWidth(seriesCount: number) {
+  return seriesCount === 1 ? 2.5 : 2.25;
+}
+
+/** Value tags at the end of each line. */
+export const END_TAG = {
+  charWidth: 6.7,
+  gap: 23,
+  height: 20,
+  offset: 12,
+  padding: 14,
+} as const;
+
+export function endTagWidth(label: string) {
+  return label.length * END_TAG.charWidth + END_TAG.padding;
+}
+
+/** Tag centres, spread so none overlap inside a plot `innerHeight` tall. */
+export function endTagYs(ys: number[], innerHeight: number) {
+  return spreadLabels(
+    ys,
+    END_TAG.gap,
+    END_TAG.height / 2 - 6,
+    innerHeight - END_TAG.height / 2 + 6
+  );
+}
+
+/** Y ticks for a domain padded 10% above the tallest series. */
+export function starYTicks(domainTop: number, target = 4) {
+  return niceStarTicks(domainTop / 1.1, target).filter(
+    (tick) => tick <= domainTop
+  );
+}
+
+/** Minimum spacing of x labels; the axis fits `innerWidth / 78` of them. */
+export const X_LABEL_MIN_SPACING = 78;
+/** Labels this close to an edge anchor to it instead of centring. */
+export const X_LABEL_EDGE = 26;
+
+export function maxXTicks(innerWidth: number) {
+  return Math.max(2, Math.floor(innerWidth / X_LABEL_MIN_SPACING));
+}
+
 /**
  * Fill opacity for one series in a compare. Overlapping translucent fills
  * turn muddy, so each extra repo thins every fill; one repo gets the full

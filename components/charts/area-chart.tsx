@@ -50,6 +50,8 @@ export interface AreaChartProps {
   onPhaseChange?: (phase: ChartPhase) => void;
   /** Signature of motion URL state — triggers reveal replay when it changes. */
   revealSignature?: string;
+  /** Start at rest, without the mount reveal (keeps the clip). */
+  skipEnterReveal?: boolean;
   /** Loading vs ready — drives chart phase and loading chrome. Default: `"ready"`. */
   status?: ChartStatus;
   /** Inline container styles (e.g. fixed height for brush strip). */
@@ -124,6 +126,7 @@ interface ChartInnerProps {
   margin: Margin;
   onPhaseChange: (phase: ChartPhase) => void;
   revealSignature?: string;
+  skipEnterReveal?: boolean;
   tweenYDomainOnXDomainChange?: boolean;
   width: number;
   xDataKey: string;
@@ -145,6 +148,7 @@ function ChartInner({
   revealSignature,
   chartStatus,
   loadingLabel,
+  skipEnterReveal,
   yDomainTweenDuration,
   yDomainTween,
   xDomain,
@@ -171,6 +175,7 @@ function ChartInner({
       margin={margin}
       onPhaseChange={onPhaseChange}
       revealSignature={revealSignature}
+      skipEnterReveal={skipEnterReveal}
       tweenYDomainOnXDomainChange={tweenYDomainOnXDomainChange}
       width={width}
       xDataKey={xDataKey}
@@ -192,6 +197,7 @@ export function AreaChart({
   animationEasing,
   enterTransition,
   revealSignature,
+  skipEnterReveal = false,
   aspectRatio = "2 / 1",
   className = "",
   status = DEFAULT_CHART_STATUS,
@@ -246,6 +252,7 @@ export function AreaChart({
             margin={margin}
             onPhaseChange={handlePhaseChange}
             revealSignature={revealSignature}
+            skipEnterReveal={skipEnterReveal}
             tweenYDomainOnXDomainChange={tweenYDomainOnXDomainChange}
             width={width}
             xDataKey={xDataKey}

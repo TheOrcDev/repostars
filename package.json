@@ -11,7 +11,8 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "og:preview": "node --import tsx scripts/render-og-matrix.mts",
-    "og:site": "node --import tsx scripts/render-site-og.mts"
+    "og:site": "node --import tsx scripts/render-site-og.mts",
+    "snapshot:example": "node --import tsx scripts/snapshot-example.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",

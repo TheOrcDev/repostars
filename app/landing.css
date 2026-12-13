@@ -299,8 +299,93 @@
     opacity: 0.82;
   }
   .plot {
+    position: relative;
     min-height: var(--plot-height);
     font-variant-numeric: tabular-nums;
+  }
+  /* Before the browser reports light or dark, the frame and poster carry
+     both palettes and the page's mode class picks one (no flash). */
+  .showcase[data-auto-theme] {
+    --auto-bg: var(--auto-bg-light);
+    --auto-text: var(--auto-text-light);
+    --auto-c0: var(--auto-c0-light);
+    --auto-c1: var(--auto-c1-light);
+    --auto-c2: var(--auto-c2-light);
+    --auto-c3: var(--auto-c3-light);
+    --auto-c4: var(--auto-c4-light);
+  }
+  .dark & .showcase[data-auto-theme] {
+    --auto-bg: var(--auto-bg-dark);
+    --auto-text: var(--auto-text-dark);
+    --auto-c0: var(--auto-c0-dark);
+    --auto-c1: var(--auto-c1-dark);
+    --auto-c2: var(--auto-c2-dark);
+    --auto-c3: var(--auto-c3-dark);
+    --auto-c4: var(--auto-c4-dark);
+  }
+  :root:not(.dark) & :is([data-poster-mode="dark"], [data-auto-mode="dark"]),
+  .dark & :is([data-poster-mode="light"], [data-auto-mode="light"]) {
+    display: none;
+  }
+  /* Server-drawn example chart; see components/example-poster.tsx. */
+  .example-poster {
+    --poster-reveal: 700ms;
+    position: relative;
+    height: var(--plot-height);
+    font-family: var(--font-sans), sans-serif;
+  }
+  .example-poster-paths {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+  .example-poster-plot {
+    position: absolute;
+    container: example-plot / inline-size;
+  }
+  .example-poster-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  /* Same clip as the live chart at rest: the plot, plus 20px below. */
+  .example-poster-reveal {
+    clip-path: inset(0 0 -20px 0);
+    animation: example-poster-reveal var(--poster-reveal)
+      cubic-bezier(0.85, 0, 0.15, 1) both;
+  }
+  .example-poster-mark {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+  }
+  .example-poster-end {
+    left: 100%;
+  }
+  .example-poster-dots {
+    animation: example-poster-show 0s var(--poster-reveal) both;
+  }
+  .plot-live-pending {
+    position: absolute;
+    inset: 0 0 auto;
+    pointer-events: none;
+    opacity: 0;
+  }
+  /* The poster already played the tag entrance; the live chart takes over
+     at rest. */
+  .plot-live-quiet .star-endpoint-tag {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .example-poster-reveal,
+    .example-poster-dots {
+      animation: none;
+    }
   }
   @media (max-width: 640px) {
     .preview-tooltip .text-chart-tooltip-muted {
@@ -483,5 +568,17 @@
     .preview-loading {
       height: 428px;
     }
+  }
+}
+
+@keyframes example-poster-reveal {
+  from {
+    clip-path: inset(0 100% -20px 0);
+  }
+}
+
+@keyframes example-poster-show {
+  from {
+    opacity: 0;
   }
 }
