@@ -40,6 +40,41 @@ function nextPaint() {
   });
 }
 
+/** The chart counts as re-laid-out after this long without DOM changes. */
+const RESIZE_QUIET_MS = 150;
+/** Longest wait for a widened chart to settle before snapshotting anyway. */
+const RESIZE_TIMEOUT_MS = 1500;
+
+/**
+ * Charts re-measure their parent through a debounced observer and then
+ * re-render (the SVG box grows at once, its plot only later), so a couple of
+ * frames is not enough. Wait until the chart's DOM has stopped changing.
+ */
+function waitForChartLayout(node: HTMLElement) {
+  return new Promise<void>((resolve) => {
+    let quiet = 0;
+    let cap = 0;
+    const finish = () => {
+      observer.disconnect();
+      clearTimeout(quiet);
+      clearTimeout(cap);
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      clearTimeout(quiet);
+      quiet = window.setTimeout(finish, RESIZE_QUIET_MS);
+    });
+    observer.observe(node, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    quiet = window.setTimeout(finish, RESIZE_QUIET_MS);
+    cap = window.setTimeout(finish, RESIZE_TIMEOUT_MS);
+  });
+}
+
 /**
  * html-to-image clones the chart with every element's width frozen at its live
  * value, then rasterises that clone without the page's web fonts. The fallback
@@ -99,6 +134,7 @@ async function withDesktopChartLayout<T>(
     element.style.width = `${DESKTOP_EXPORT_WIDTH}px`;
   }
   await nextPaint();
+  await waitForChartLayout(node);
 
   try {
     return await run();
